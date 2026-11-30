@@ -137,6 +137,12 @@ def cmd_purge_audio(args) -> Any:
     return {"deleted": cleanup.delete_audio(_load(args.session))}
 
 
+def cmd_purge_expired(args) -> Any:
+    from . import cleanup, config
+
+    return {"purged": cleanup.purge_expired(config.load(), copied=args.copied)}
+
+
 def cmd_delete(args) -> Any:
     session = _load(args.session)
     for value in (session.data.get("outputs") or {}).values():
@@ -189,6 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
         (["--delete"], {}), (["--list"], {"action": "store_true"}),
     )
     command("purge-audio", cmd_purge_audio, session_arg)
+    command("purge-expired", cmd_purge_expired, (["--copied"], {"help": "this meeting's transcript was just copied or sent"}))
     command("delete", cmd_delete, session_arg)
     command("config", cmd_config, (["--set"], {"help": "JSON merged into config.toml"}))
     return parser

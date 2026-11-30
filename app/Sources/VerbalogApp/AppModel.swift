@@ -71,6 +71,11 @@ final class AppModel: ObservableObject {
                 await refreshConfig()
                 syncBackendLanguage()
                 await refreshDoctor()
+                // Then every hour, for "Delete audio after" a number of days.
+                while true {
+                    sweepAudio()
+                    try? await Task.sleep(for: .seconds(3600))
+                }
             }
         } else {
             selection = .setup
@@ -398,12 +403,39 @@ final class AppModel: ObservableObject {
     func purgeAudio(_ id: String) {
         let alert = NSAlert()
         alert.messageText = L("Delete this meeting's audio?")
-        alert.informativeText = L("Automatic validation had kept the audio. Without it, this meeting can't be transcribed again.")
+        alert.informativeText = L("You will no longer be able to listen to the transcript or transcribe this meeting again.")
         alert.alertStyle = .warning
         alert.addButton(withTitle: L("Delete Audio"))
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         runSimple(["purge-audio", id])
+    }
+
+    // MARK: Audio
+
+    var audioPolicy: AudioPolicy {
+        AudioPolicy(rawValue: configValue("general", "delete_audio", default: "transcription")) ?? .transcription
+    }
+
+    func setAudioPolicy(_ policy: AudioPolicy) {
+        setConfig("general", "delete_audio", policy.rawValue)
+        let saving = configSaver
+        Task {
+            await saving?.value
+            sweepAudio()
+        }
+    }
+
+    /// Deletes the audio that "Delete audio after" says is due. With `copied`, that meeting's
+    /// transcript just left the app: copied, exported or sent to an LLM.
+    func sweepAudio(copied id: String? = nil) {
+        guard backend.isInstalled else { return }
+        if let id, audioPolicy != .copy || !store.hasAudio(id: id) { return }
+        let client = backend
+        Task {
+            let result = try? await client.run(["purge-expired"] + (id.map { ["--copied", $0] } ?? []))
+            if let purged = result?["purged"] as? [String], !purged.isEmpty { reloadSessions() }
+        }
     }
 
     // MARK: Setup
@@ -458,15 +490,19 @@ final class AppModel: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    func saveFile(suggestedName: String, write: (URL) throws -> Void) {
+    /// True once written.
+    @discardableResult
+    func saveFile(suggestedName: String, write: (URL) throws -> Void) -> Bool {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggestedName
         panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {
             try write(url)
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 }

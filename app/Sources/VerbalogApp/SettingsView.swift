@@ -60,7 +60,14 @@ private struct GeneralSettings: View {
                 Text("At first keystroke").tag("first_keystroke")
                 Text("When saved").tag("enter")
             }
-            Toggle("Keep audio after transcription (not recommended)", isOn: binding("general", "keep_audio", false))
+            VStack(alignment: .leading, spacing: 2) {
+                Picker("Delete audio after", selection: Binding(get: { model.audioPolicy }, set: { model.setAudioPolicy($0) })) {
+                    ForEach(AudioPolicy.allCases) { Text($0.title).tag($0) }
+                }
+                Text("Until then, each block of the transcript can be played back. Audio that Verbalog kept because the transcript may be missing something is only deleted by you.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             TextField("Whisper model", text: binding("transcription", "model", ""))
             TextField("Diarization model", text: binding("diarization", "model", ""))
         }

@@ -16,7 +16,6 @@
 "All Mac audio" = "Tout le son du Mac";
 "At first keystroke" = "À la première frappe";
 "Audio Sources" = "Sources audio";
-"Automatic validation had kept the audio. Without it, this meeting can't be transcribed again." = "La validation automatique avait conservé l'audio. Sans lui, la réunion ne pourra plus être retranscrite.";
 "Backend error" = "Erreur du backend";
 "Before sending anything, check the retention policy and applicable DPA with your account administrator." = "Vérifiez auprès de l'administrateur du compte la politique de rétention et le DPA applicables avant tout envoi.";
 "Biometric data (GDPR, art. 9): encrypted on this Mac, deletable at any time. A colleague's explicit consent is mandatory. Without voiceprints, live naming and the review screen are enough." = "Données biométriques (RGPD, art. 9) : chiffrées sur ce Mac, supprimables à tout moment. Pour un collègue, son consentement explicite est obligatoire. Sans empreinte, le nommage en direct et l'écran de vérification suffisent.";
@@ -82,7 +81,6 @@
 "It will be interrupted. The audio is kept and you can start it again." = "Il sera interrompu. L'audio est conservé et vous pourrez le relancer.";
 "Just me on my side" = "Je suis seul de mon côté";
 "Just once: accept the model's licence, create a read token, save it here and download. No network calls after that." = "Une seule fois : acceptez la licence du modèle, créez un jeton de lecture, enregistrez-le ici et téléchargez. Plus aucun appel réseau ensuite.";
-"Keep audio after transcription (not recommended)" = "Conserver l'audio après transcription (déconseillé)";
 "Keychain error (%d)" = "Erreur du Trousseau (%d)";
 "Language" = "Langue";
 "Leave empty to keep “Speaker”. The audio is deleted once you confirm this screen." = "Laissez vide pour garder « Intervenant ». L'audio est supprimé une fois cet écran validé.";
@@ -354,3 +352,20 @@
 "Your mic isn't recording anything: your voice is missing." = "Votre micro n'enregistre rien : votre voix manque.";
 "Your microphone stopped recording: your voice is missing from this point. Verbalog keeps trying to reconnect it." = "Votre micro a cessé d'enregistrer : votre voix manque à partir de ce moment. Verbalog continue d'essayer de le reconnecter.";
 "More" = "Plus";
+
+/* Audio playback and deletion */
+"Delete audio after" = "Supprimer l'audio après";
+"Transcription done" = "Transcription terminée";
+"Transcript copied or sent" = "Transcription copiée ou envoyée";
+"2 days" = "2 jours";
+"7 days" = "7 jours";
+"30 days" = "30 jours";
+"Manually (not recommended)" = "Manuellement (déconseillé)";
+"Until then, each block of the transcript can be played back. Audio that Verbalog kept because the transcript may be missing something is only deleted by you." = "D'ici là, chaque bloc de la transcription peut être réécouté. L'audio que Verbalog a conservé parce qu'il pourrait manquer quelque chose à la transcription n'est supprimé que par vous.";
+"Listen to this block" = "Écouter ce bloc";
+"Kept until the transcript is copied or sent" = "Conservé jusqu'à ce que la transcription soit copiée ou envoyée";
+"Kept until you delete it" = "Conservé jusqu'à ce que vous le supprimiez";
+"Kept until %@" = "Conservé jusqu'au %@";
+"Delete this meeting's audio now" = "Supprimer maintenant l'audio de cette réunion";
+"You will no longer be able to listen to the transcript or transcribe this meeting again." = "Vous ne pourrez plus réécouter la transcription ni retranscrire cette réunion.";
+"Leave empty to keep “Speaker”." = "Laissez vide pour garder « Intervenant ».";

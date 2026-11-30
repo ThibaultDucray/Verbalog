@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ import numpy as np
 
 from . import audio as au
 from .i18n import t
-from .session import Session
+from .session import Session, sessions_dir
 
 MIN_COVERAGE = 0.90
 PADDING = 1.0
@@ -79,6 +80,52 @@ def validate(session: Session, doc: dict[str, Any], md_path: Path) -> Validation
     if value < MIN_COVERAGE:
         return Validation(False, value, t("the transcript only covers {value:.0%} of the audible audio (minimum {minimum:.0%})", value=value, minimum=MIN_COVERAGE))
     return Validation(True, value)
+
+
+# Days to keep validated audio; None when no delay applies.
+POLICIES: dict[str, int | None] = {"transcription": 0, "copy": None, "2d": 2, "7d": 7, "30d": 30, "manual": None}
+
+
+def audio_policy(cfg: dict[str, Any], session: Session | None = None) -> str:
+    if session is not None and session.data.get("keep_audio"):
+        return "manual"
+    value = cfg["general"].get("delete_audio")
+    return value if value in POLICIES else "transcription"
+
+
+def audio_due(session: Session, policy: str, now: datetime, copied: bool = False) -> bool:
+    """Only audio whose transcript passed validation goes by itself: audio kept because
+    something may be missing waits for the user's Delete Audio."""
+    validated = session.data.get("audio_validated_at")
+    if not validated or session.data.get("status") != "done":
+        return False
+    if copied:
+        return policy == "copy"
+    days = POLICIES[policy]
+    return days is not None and now - datetime.fromisoformat(validated) >= timedelta(days=days)
+
+
+def purge_expired(cfg: dict[str, Any], now: datetime | None = None, copied: str | None = None) -> list[str]:
+    """Deletes the audio that the "Delete audio after" setting says is due. With `copied`,
+    that meeting's transcript was just copied, exported or sent."""
+    now = now or datetime.now().astimezone()
+    purged = []
+    root = sessions_dir()
+    for path in sorted(root.iterdir()) if root.exists() else []:
+        if copied is not None and path.name != copied:
+            continue
+        if not (path / "session.json").exists():
+            continue
+        try:
+            session = Session.load(path)
+        except (OSError, ValueError):
+            continue
+        if not (session.mic_path.exists() or session.system_path.exists()):
+            continue
+        if audio_due(session, audio_policy(cfg, session), now, copied is not None):
+            delete_audio(session)
+            purged.append(session.id)
+    return purged
 
 
 def delete_audio(session: Session) -> list[str]:

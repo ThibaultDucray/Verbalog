@@ -19,7 +19,9 @@ DEFAULTS: dict[str, Any] = {
         # Not ~/Documents: "Desktop & Documents" sync would upload every transcript to iCloud.
         "output_dir": "~/Verbalog",
         "user_name": "",
-        "keep_audio": False,
+        # When the audio goes once the transcript is validated: "transcription", "copy" (the
+        # transcript copied, exported or sent to an LLM), "2d", "7d", "30d" or "manual".
+        "delete_audio": "transcription",
         "language": "en",  # interface, messages and exports: "en" | "fr"
     },
     "session": {"default_mode": "visio", "remember_last": True, "auto_process": True},
@@ -101,6 +103,12 @@ def _read_file() -> dict[str, Any]:
         return {}
     with path.open("rb") as fh:
         data = tomllib.load(fh)
+    general = data.get("general")
+    # Until 0.4.3, a single switch: kept for good, or deleted once transcribed.
+    if isinstance(general, dict) and "keep_audio" in general:
+        keep = general.pop("keep_audio")
+        if keep:
+            general.setdefault("delete_audio", "manual")
     speakers = data.get("speakers")
     if isinstance(speakers, dict) and speakers.get("naming_patterns") == _FROZEN_NAMING_PATTERNS:
         del speakers["naming_patterns"]

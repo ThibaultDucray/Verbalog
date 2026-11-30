@@ -9,7 +9,7 @@ Verbalog records meetings, so it handles some of the most sensitive data there i
 - **The developer collects nothing.** No account, no analytics, no telemetry, no crash reporting, no advertising, no update check. Verbalog doesn't know who uses it, how often, or for what.
 - **Verbalog stores a lot, but only on your Mac:** audio while a meeting is processed, transcripts, notes, speaker names, and voiceprints if you create them.
 - **Text leaves your Mac only when you send it**, to the LLM or tool of your choice, after you've seen it, with names pseudonymized by default.
-- **You control deletion:** audio is deleted after each meeting is validated, and everything else can be deleted from the app or by hand.
+- **You control deletion:** by default, audio is deleted as soon as each meeting is validated, or later if you choose, and everything else can be deleted from the app or by hand.
 
 ## What the developer receives
 
@@ -28,7 +28,7 @@ All of this stays on your Mac. Folders under `~/.verbalog` are readable only by 
 
 | Data | Where | Kept until |
 |---|---|---|
-| Audio: your microphone (`mic.wav`) and the call's sound (`system.wav`) | `~/.verbalog/sessions/<meeting>/` | The transcript is validated, then deleted automatically. Kept longer only if you turn on **Keep audio after transcription**, or if Verbalog warns that something may be missing: you then delete it with **Delete Audio** |
+| Audio: your microphone (`mic.wav`) and the call's sound (`system.wav`) | `~/.verbalog/sessions/<meeting>/` | The transcript is validated, then deleted automatically when **Delete audio after** says: by default right away, or once the transcript is copied or sent, or after 2, 7 or 30 days. Kept until you click **Delete Audio** if you choose **Manually**, or if Verbalog warns that something may be missing |
 | Meeting details: title, date, type, languages, expected participants' names, audio sources | Same folder, `session.json` | The meeting is deleted |
 | Your notes, including private `~` notes | Same folder, `notes.jsonl` | The meeting is deleted |
 | The provisional live transcript | Same folder, `live.jsonl` | The meeting is deleted |

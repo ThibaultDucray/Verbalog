@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any, Sequence
@@ -293,15 +294,18 @@ def finalize(
     outputs = export.save_outputs(session, doc, cfg)
     emit("progress", stage="cleanup", label=t("Validating and deleting audio"), fraction=0.99)
 
-    keep = bool(cfg["general"]["keep_audio"] or session.data.get("keep_audio"))
     warnings = list(doc.get("warnings", []))
     validation = cleanup.validate(session, doc, Path(outputs["md"]))
     deleted: list[str] = []
-    if validation.ok and not keep:
-        deleted = cleanup.delete_audio(session)
-    elif not validation.ok:
+    fields: dict[str, Any] = {}
+    if validation.ok:
+        # Starts the "Delete audio after" delay, and marks the audio as safe to delete by itself.
+        fields["audio_validated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        if cleanup.audio_policy(cfg, session) == "transcription":
+            deleted = cleanup.delete_audio(session)
+    else:
         warnings.append(t("Audio kept: {reason}.", reason=validation.reason))
-    session.set(status="done", warnings=warnings, coverage=round(validation.coverage, 3), duration=doc["duration"])
+    session.set(status="done", warnings=warnings, coverage=round(validation.coverage, 3), duration=doc["duration"], **fields)
     return {"status": "done", "session": session.id, "outputs": outputs, "audio_deleted": deleted, "coverage": validation.coverage}
 
 

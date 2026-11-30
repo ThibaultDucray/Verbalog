@@ -115,6 +115,7 @@ struct TransferSheet: View {
                         Button("Copy Transcript Only", systemImage: "text.alignleft") {
                             model.copyToClipboard(transcriptPreview)
                             notice = L("Transcript copied.")
+                            model.sweepAudio(copied: session.id)
                         }
                         .disabled(transcriptPreview.isEmpty)
                         Button("Save As…", systemImage: "square.and.arrow.down") { savePayload() }
@@ -221,6 +222,7 @@ struct TransferSheet: View {
     private func copyPayload() {
         model.copyToClipboard(payload)
         notice = L("Copied: \(payload.count) characters.")
+        model.sweepAudio(copied: session.id)
     }
 
     private func open(_ destination: Destination) {
@@ -228,14 +230,16 @@ struct TransferSheet: View {
         model.copyToClipboard(payload)
         notice = L("Copied: paste with ⌘V into \(destination.name), then come back here with the response.")
         NSWorkspace.shared.open(url)
+        model.sweepAudio(copied: session.id)
     }
 
     private func savePayload() {
         let stem = session.outputs?.md.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent } ?? session.id
         let suffix = pseudonymize ? "_pseudonymise" : ""
-        model.saveFile(suggestedName: stem + suffix + ".md") {
+        let saved = model.saveFile(suggestedName: stem + suffix + ".md") {
             try payload.write(to: $0, atomically: true, encoding: .utf8)
         }
+        if saved { model.sweepAudio(copied: session.id) }
     }
 
     private func saveResponse() {
@@ -266,6 +270,7 @@ struct TransferSheet: View {
                     Task { @MainActor in apiText += text }
                 }
                 model.reloadSessions()
+                model.sweepAudio(copied: session.id)
                 dismiss()
             } catch is CancellationError {
             } catch {

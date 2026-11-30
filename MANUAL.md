@@ -317,14 +317,23 @@ Each speaker has a card showing their speaking time and up to three of their lon
 
 When you're done, click **Confirm and Export**.
 
-> **Confirming deletes the audio.** This is your last chance to listen to it. You can still rename speakers and fix the text afterwards, but not listen or transcribe again.
+> **With the default setting, confirming deletes the audio.** This is then your last chance to listen to it. You can still rename speakers and fix the text afterwards, but not listen or transcribe again. To keep it for a while, change **Delete audio after** in Settings.
 
 ### When the audio is deleted
 
 Once the export is written, Verbalog checks that the transcript covers at least 90% of the audible audio.
 
-- **If it does,** the audio is deleted, unless **Keep audio after transcription** is on.
-- **If it doesn't,** the audio is kept and the meeting shows a warning. Check the transcript, then remove the audio with **Delete Audio** at the top of the meeting.
+- **If it does,** the audio is deleted when **Delete audio after** in Settings says:
+
+  | Delete audio after | The audio goes |
+  |---|---|
+  | **Transcription done** (default) | Right away |
+  | **Transcript copied or sent** | When you copy the transcript, save it with the Export menu, or copy, save or send it from **Send to LLM** |
+  | **2 days**, **7 days**, **30 days** | That long after processing. Checked when Verbalog opens, then every hour |
+  | **Manually (not recommended)** | Only when you click **Delete Audio** |
+
+  Until then, you can listen to each block of the transcript (see [Listening to the audio](#listening-to-the-audio)). Changing the setting applies to meetings already processed too.
+- **If it doesn't,** the audio is kept and the meeting shows a warning, whatever the setting. Check the transcript, then remove the audio with **Delete Audio** at the top of the meeting.
 
 If every speaker is already named, no review screen appears and this check runs immediately.
 
@@ -357,6 +366,12 @@ When you reassign a selection, the block is split at those words. Selections ext
 Use **…› Edit Text…**, or right-click the block. **Save** (⌘Return) applies the change and **Cancel** (Esc) discards it. Words you didn't change keep their timing.
 
 **Delete Block** removes a block from the transcript, in the same **…** menu or by right-clicking.
+
+### Listening to the audio
+
+While a meeting's audio still exists, each block has a ▷ button next to its time. It plays that block, from the speaker's track only; click it again to stop. Use it to check words the transcription got wrong, then fix them with **Edit Text…**.
+
+The header says until when the audio is kept. **Delete Audio**, next to it, deletes it now, after asking. The meeting can't then be listened to or transcribed again.
 
 ### Undo
 
@@ -514,7 +529,7 @@ Open with ⌘,.
 | **Live transcript during meetings** | The preview column |
 | **Process meetings as soon as they end** | On by default. Off: meetings wait for **Start Processing**, to record several in a row |
 | **Note timestamps** | **At first keystroke** (default) or **When saved** |
-| **Keep audio after transcription** | Not recommended; keeps recordings on disk |
+| **Delete audio after** | When a validated meeting's audio is deleted: **Transcription done** (default), **Transcript copied or sent**, **2 days**, **7 days**, **30 days**, or **Manually (not recommended)**. See [When the audio is deleted](#when-the-audio-is-deleted) |
 | **Whisper model**, **Diarization model** | Model names. Download any new one from Status & Models |
 
 ### LLM
@@ -650,7 +665,8 @@ The audio is kept, and the error is shown on the meeting. `~/.verbalog/backend.l
 ## 15. Known limitations
 
 - Editing tools only work on finished meetings, not on the review screen.
-- Once the audio is deleted, a meeting can't be replayed or transcribed again.
+- Once the audio is deleted, a meeting can't be listened to or transcribed again.
+- Audio kept by versions of Verbalog before the **Delete audio after** setting is never deleted by its delays: remove it with **Delete Audio**.
 - Audio that's been kept can't be reprocessed from a finished meeting's screen. See [Advanced use](#16-advanced-use).
 - Summaries don't update when you correct the transcript.
 - ⌘Z pressed while typing in the search box may undo a transcript change instead.
@@ -712,6 +728,7 @@ From a copy of the source code, run `.venv/bin/python -m verbalog <command>` in 
 | `live <id>` | Run the live preview on a meeting |
 | `enroll` | Manage voiceprints: `--list`, `--delete <name>`, or `--name`, `--wav` with `--self` or `--consent` |
 | `purge-audio <id>` | Delete a meeting's audio |
+| `purge-expired` | Delete the audio that **Delete audio after** says is due. With `--copied <id>`, that meeting's transcript was just copied or sent |
 | `delete <id>` | Erase a meeting and its exports |
 | `config` | Show settings, or change them with `--set <json>` |
 

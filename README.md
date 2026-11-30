@@ -62,7 +62,7 @@ Let participants know they're being recorded. Recording people without their kno
   | `/pause` `/resume` `/stop` `/title …` `/participants …` `/details` | commands |
 
 - **During a meeting, or before processing it**: **Edit Details…** (⇧⌘D, or `/details`) changes the meeting type, languages, and the number and names of participants. Processing uses them.
-- **After a meeting**: processing starts by itself, unless you turn that off in Settings to process meetings later, one after the other. If speakers remain unnamed, a review screen shows their quotes and lets you replay them, name them or merge them. Validating it exports the files and deletes the audio.
+- **After a meeting**: processing starts by itself, unless you turn that off in Settings to process meetings later, one after the other. If speakers remain unnamed, a review screen shows their quotes and lets you replay them, name them or merge them. Validating it exports the files and, by default, deletes the audio. Settings can keep the audio for a few days instead, so you can listen to any block of the transcript again.
 - **Sending to an LLM**: *Send to LLM* shows the exact text that would leave the Mac, pseudonymized by default. Copy it, save it, or open Claude, ChatGPT, Gemini, Mistral or your own URL, then paste the response back to restore the real names. With an Anthropic API key, the app can also generate the summary directly.
 
 The [user manual](MANUAL.md) covers everything else.

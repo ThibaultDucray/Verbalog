@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,7 @@ import pytest
 
 from conftest import speech
 from verbalog import audio as au
-from verbalog import cli, config, enroll, events, export, pipeline
+from verbalog import cleanup, cli, config, enroll, events, export, pipeline
 from verbalog.model_types import Diarization, Segment, SpeakerTurn, Word
 from verbalog.session import Session
 
@@ -567,3 +568,49 @@ def test_a_silent_mic_keeps_the_audio(tmp_path):
     doc = {"turns": [], "dedup_removed": [], "mic_silent": True}
     validation = cleanup.validate(session, doc, md)
     assert not validation.ok and "micro" in validation.reason
+
+
+def test_delay_policy_keeps_validated_audio_until_due():
+    config.update({"general": {"delete_audio": "7d"}})
+    session, mic, system = visio_session(participants=["Marc", "Sophie"], remote_count=2)
+    notes(session, [(5.0, "@Marc"), (10.0, "ici c'est Sophie")])
+    result, _ = run_visio(session, mic, system)
+    assert result["status"] == "done" and result["audio_deleted"] == []
+    validated = datetime.fromisoformat(Session.load(session.id).data["audio_validated_at"])
+
+    cfg = config.load()
+    assert cleanup.purge_expired(cfg, now=validated + timedelta(days=6)) == []
+    assert cleanup.purge_expired(cfg, copied=session.id) == []  # copying only counts for "copy"
+    assert session.mic_path.exists()
+    assert cleanup.purge_expired(cfg, now=validated + timedelta(days=7)) == [session.id]
+    assert not session.mic_path.exists() and not session.system_path.exists()
+
+
+def test_copy_policy_deletes_only_the_copied_meeting():
+    config.update({"general": {"delete_audio": "copy"}})
+    session, mic, system = visio_session(participants=["Marc", "Sophie"], remote_count=2)
+    notes(session, [(5.0, "@Marc"), (10.0, "ici c'est Sophie")])
+    run_visio(session, mic, system)
+    cfg = config.load()
+    assert cleanup.purge_expired(cfg, now=datetime.now().astimezone() + timedelta(days=365)) == []
+    assert cleanup.purge_expired(cfg, copied="another-meeting") == []
+    assert cleanup.purge_expired(cfg, copied=session.id) == [session.id]
+    assert not session.mic_path.exists()
+
+
+def test_audio_kept_by_validation_is_never_deleted_by_itself():
+    config.update({"general": {"delete_audio": "2d"}})
+    session, mic, system = visio_session()
+    transcriber = transcriber_for(mic, system, [make_seg("Bonjour", 0.2, 2.8)], [])
+    pipeline.process(session, transcriber=transcriber, diarizer=BrokenDiarizer())
+    assert "audio_validated_at" not in Session.load(session.id).data
+    assert cleanup.purge_expired(config.load(), now=datetime.now().astimezone() + timedelta(days=90)) == []
+    assert session.mic_path.exists()
+
+
+def test_old_keep_audio_switch_becomes_manual(isolated_home):
+    (isolated_home / "config.toml").write_text('[general]\nkeep_audio = true\n', encoding="utf-8")
+    assert config.load()["general"]["delete_audio"] == "manual"
+    (isolated_home / "config.toml").write_text('[general]\nkeep_audio = false\n', encoding="utf-8")
+    assert config.load()["general"]["delete_audio"] == "transcription"
+    assert "keep_audio" not in config.load()["general"]

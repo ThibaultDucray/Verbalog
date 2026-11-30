@@ -86,9 +86,42 @@ public struct SessionMeta: Codable, Identifiable, Hashable, Sendable {
     public var outputs: SessionOutputs?
     public var duration: Double?
     public var coverage: Double?
+    /// When the transcript passed validation: the audio may then go by itself (verbalog/cleanup.py).
+    public var audio_validated_at: String?
 
     public var createdDate: Date? {
         ISO8601DateFormatter.withTimeZone.date(from: created_at)
+    }
+
+    public var audioValidatedDate: Date? {
+        audio_validated_at.flatMap { ISO8601DateFormatter.withTimeZone.date(from: $0) }
+    }
+}
+
+/// The "Delete audio after" setting, with the same values as verbalog/cleanup.py.
+public enum AudioPolicy: String, CaseIterable, Identifiable, Sendable {
+    case transcription, copy, twoDays = "2d", sevenDays = "7d", thirtyDays = "30d", manual
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .transcription: L("Transcription done")
+        case .copy: L("Transcript copied or sent")
+        case .twoDays: L("2 days")
+        case .sevenDays: L("7 days")
+        case .thirtyDays: L("30 days")
+        case .manual: L("Manually (not recommended)")
+        }
+    }
+
+    public var days: Int? {
+        switch self {
+        case .twoDays: 2
+        case .sevenDays: 7
+        case .thirtyDays: 30
+        case .transcription, .copy, .manual: nil
+        }
     }
 }
 

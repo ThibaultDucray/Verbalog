@@ -115,25 +115,26 @@ struct PendingView: View {
     }
 }
 
-/// Plays a few seconds around a quote, while the audio still exists (it's deleted after this screen).
+/// Plays a stretch of a meeting's audio while it still exists: a few seconds around a quote,
+/// or a whole block of the transcript.
 @MainActor
 final class SnippetPlayer: ObservableObject {
     @Published private(set) var playing: String?
     private var player: AVAudioPlayer?
     private var stopTask: Task<Void, Never>?
-    private static let clipSeconds = 5.0
+    nonisolated static let clipSeconds = 5.0
 
-    func toggle(key: String, url: URL, at time: Double) {
+    func toggle(key: String, url: URL, at time: Double, duration: Double = clipSeconds) {
         let wasPlaying = playing == key
         stop()
         guard !wasPlaying, let audio = try? AVAudioPlayer(contentsOf: url) else { return }
         audio.currentTime = max(0, time)
-        announcePlayback()
+        announcePlayback(duration: duration)
         audio.play()
         player = audio
         playing = key
         stopTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.clipSeconds))
+            try? await Task.sleep(for: .seconds(duration))
             if !Task.isCancelled { self?.stop() }
         }
     }
@@ -149,7 +150,7 @@ final class SnippetPlayer: ObservableObject {
     /// Some Bluetooth headphones (seen on a Sony WH-CH520) stay silent after connecting until
     /// they're told playback started, which macOS only does for the Now Playing app. The title
     /// is generic because this info reaches Control Center and the headset.
-    private func announcePlayback() {
+    private func announcePlayback(duration: Double) {
         let center = MPNowPlayingInfoCenter.default()
         for command in Self.commands {
             command.addTarget { @Sendable [weak self] _ in
@@ -159,7 +160,7 @@ final class SnippetPlayer: ObservableObject {
         }
         center.nowPlayingInfo = [
             MPMediaItemPropertyTitle: "Verbalog",
-            MPMediaItemPropertyPlaybackDuration: Self.clipSeconds,
+            MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyPlaybackRate: 1.0,
         ]
         center.playbackState = .playing
@@ -202,8 +203,14 @@ struct ReviewView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Speakers to Identify").font(.title2.weight(.semibold))
-                    Text("Leave empty to keep “Speaker”. The audio is deleted once you confirm this screen.")
-                        .foregroundStyle(.secondary)
+                    Group {
+                        if model.audioPolicy == .transcription {
+                            Text("Leave empty to keep “Speaker”. The audio is deleted once you confirm this screen.")
+                        } else {
+                            Text("Leave empty to keep “Speaker”.")
+                        }
+                    }
+                    .foregroundStyle(.secondary)
                     if let warnings = transcript?.warnings {
                         WarningList(warnings: warnings)
                     }

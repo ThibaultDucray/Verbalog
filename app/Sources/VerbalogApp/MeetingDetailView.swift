@@ -30,6 +30,7 @@ struct MeetingDetailView: View {
     @State private var editingTurnID: String?
     @State private var newSpeakerRequest: NewSpeakerRequest?
     @State private var newSpeakerName = ""
+    @StateObject private var player = SnippetPlayer()
 
     private struct NewSpeakerRequest {
         let turn: Turn
@@ -65,7 +66,12 @@ struct MeetingDetailView: View {
                     .help("Prepare the transcript for your LLM")
             }
         }
-        .task(id: session) { load() }
+        .task(id: session) {
+            player.stop()
+            load()
+        }
+        .onDisappear { player.stop() }
+        .onChange(of: audioTracks) { player.stop() }
         .sheet(isPresented: $showTransfer, onDismiss: load) {
             TransferSheet(session: session)
                 .environmentObject(model)
@@ -98,6 +104,40 @@ struct MeetingDetailView: View {
                 if !title.isEmpty { model.runSimple(["retitle", session.id, title]) }
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// The tracks whose audio still exists: their blocks can be played back.
+    private var audioTracks: Set<String> {
+        Set(["mic", "system"].filter { FileManager.default.fileExists(atPath: model.store.audioURL(id: session.id, track: $0).path) })
+    }
+
+    private func play(_ turn: Turn) {
+        // A little margin: segment boundaries can clip the first and last syllables.
+        let start = max(0, turn.start - 0.3)
+        player.toggle(key: turn.id, url: model.store.audioURL(id: session.id, track: turn.track), at: start, duration: turn.end + 0.3 - start)
+    }
+
+    /// The transcript left the app: under "Delete audio after: Transcript copied or sent", its audio goes.
+    private func shared() {
+        model.sweepAudio(copied: session.id)
+    }
+
+    /// When "Delete audio after" will remove this meeting's audio. Nothing when validation kept
+    /// it: the warning explains why, and only the user deletes it.
+    private var audioRetention: String? {
+        guard let validated = session.audioValidatedDate else { return nil }
+        let policy = model.audioPolicy
+        switch policy {
+        case .transcription:
+            return nil
+        case .copy:
+            return L("Kept until the transcript is copied or sent")
+        case .manual:
+            return L("Kept until you delete it")
+        case .twoDays, .sevenDays, .thirtyDays:
+            let due = Calendar.current.date(byAdding: .day, value: policy.days ?? 0, to: validated) ?? validated
+            return L("Kept until \(due.formatted(date: .abbreviated, time: .shortened))")
         }
     }
 
@@ -162,9 +202,15 @@ struct MeetingDetailView: View {
                 .buttonStyle(.plain)
                 .help("Rename")
                 Spacer()
-                if model.store.hasAudio(id: session.id) {
+                if !audioTracks.isEmpty {
+                    if let audioRetention {
+                        Text(audioRetention)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Button("Delete Audio", systemImage: "waveform.slash") { model.purgeAudio(session.id) }
                         .controlSize(.small)
+                        .help("Delete this meeting's audio now")
                 }
             }
             HStack(spacing: 10) {
@@ -220,7 +266,10 @@ struct MeetingDetailView: View {
             Button("Full JSON (.json) — includes private notes") { exportJSON() }
             Divider()
             Button("Copy Transcript") {
-                if let text = markdownText { model.copyToClipboard(text) }
+                if let text = markdownText {
+                    model.copyToClipboard(text)
+                    shared()
+                }
             }
             Button("Show in Finder") {
                 if let path = session.outputs?.md {
@@ -245,17 +294,17 @@ struct MeetingDetailView: View {
 
     private func exportMarkdown() {
         guard let source = session.outputs?.md else { return }
-        model.saveFile(suggestedName: fileStem + ".md") { try copy(URL(fileURLWithPath: source), to: $0) }
+        if model.saveFile(suggestedName: fileStem + ".md", write: { try copy(URL(fileURLWithPath: source), to: $0) }) { shared() }
     }
 
     private func exportPlain() {
         guard let transcript else { return }
-        model.saveFile(suggestedName: fileStem + ".txt") { try transcript.plainText.write(to: $0, atomically: true, encoding: .utf8) }
+        if model.saveFile(suggestedName: fileStem + ".txt", write: { try transcript.plainText.write(to: $0, atomically: true, encoding: .utf8) }) { shared() }
     }
 
     private func exportJSON() {
         guard let source = session.outputs?.json else { return }
-        model.saveFile(suggestedName: fileStem + ".json") { try copy(URL(fileURLWithPath: source), to: $0) }
+        if model.saveFile(suggestedName: fileStem + ".json", write: { try copy(URL(fileURLWithPath: source), to: $0) }) { shared() }
     }
 
     private func copy(_ source: URL, to destination: URL) throws {
@@ -280,6 +329,9 @@ struct MeetingDetailView: View {
                     transcript: transcript,
                     search: search,
                     busy: editBusy,
+                    audioTracks: audioTracks,
+                    playing: player.playing,
+                    onPlay: play,
                     editingTurnID: $editingTurnID,
                     onRename: { label in
                         nameDraft = transcript.speakers[label]?.name ?? ""
@@ -357,6 +409,9 @@ private struct TranscriptList: View {
     let transcript: Transcript
     let search: String
     let busy: Bool
+    let audioTracks: Set<String>
+    let playing: String?
+    let onPlay: (Turn) -> Void
     @Binding var editingTurnID: String?
     let onRename: (String) -> Void
     let onAssign: (Turn, (from: Int, to: Int)?, String) -> Void
@@ -431,6 +486,18 @@ private struct TranscriptList: View {
                 Text(TimeFormat.hms(turn.start))
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.secondary)
+                if audioTracks.contains(turn.track) {
+                    let isPlaying = playing == turn.id
+                    Button {
+                        onPlay(turn)
+                    } label: {
+                        Image(systemName: isPlaying ? "stop.circle.fill" : "play.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .help(isPlaying ? Text("Stop") : Text("Listen to this block"))
+                    .accessibilityLabel(isPlaying ? Text("Stop") : Text("Listen to this block"))
+                }
                 Spacer()
                 Menu {
                     Button("Edit Text…") { beginEditing(turn) }
