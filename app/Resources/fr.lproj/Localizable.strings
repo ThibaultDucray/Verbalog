@@ -403,3 +403,27 @@
 "Move to a folder" = "Déplacer vers un dossier";
 "Add Tags" = "Ajouter des étiquettes";
 "Edit Tags" = "Modifier les étiquettes";
+
+/* Compact window during a meeting */
+"Mic lost" = "Micro perdu";
+"Mic muted" = "Micro coupé";
+"Mic silent" = "Micro silencieux";
+"No sound on the mic for %lld min. Check that the right microphone is selected." = "Aucun son sur le micro depuis %lld min. Vérifiez que le bon micro est choisi.";
+"Mic OK" = "Micro OK";
+"Ending…" = "Fin en cours…";
+"Paused" = "En pause";
+"Nothing is recorded until you resume." = "Rien n'est enregistré jusqu'à la reprise.";
+"Not recording" = "Rien n'est enregistré";
+"No microphone is recording anything." = "Aucun micro n'enregistre quoi que ce soit.";
+"Recording, no live text" = "Enregistrement, sans texte en direct";
+"Recording, live text behind" = "Enregistrement, texte en direct en retard";
+"The live transcript is falling behind. The recording and the final transcript aren't affected." = "La transcription en direct prend du retard. L'enregistrement et la transcription finale ne sont pas affectés.";
+"Recording, transcribing" = "Enregistrement, transcription";
+"Unmute Mic (⌃⌥M)" = "Réactiver le micro (⌃⌥M)";
+"Mute Mic (⌃⌥M). This doesn't mute you in the call." = "Couper le micro (⌃⌥M). Cela ne vous coupe pas dans l'appel.";
+"End the meeting" = "Terminer la réunion";
+"Back to the full window" = "Revenir à la fenêtre complète";
+"Full Window" = "Fenêtre complète";
+"Compact" = "Compacte";
+"Shrink Verbalog to a small window over your call, to take notes (⇧⌘K)" = "Réduire Verbalog à une petite fenêtre au-dessus de l'appel, pour prendre des notes (⇧⌘K)";
+"Compact Window" = "Fenêtre compacte";

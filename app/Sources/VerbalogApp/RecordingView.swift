@@ -127,6 +127,11 @@ struct RecordingView: View {
             Button(recorder.isPaused ? "Resume" : "Pause", systemImage: recorder.isPaused ? "play.fill" : "pause.fill") {
                 recorder.togglePause(!recorder.isPaused)
             }
+            Button("Compact", systemImage: "arrow.down.right.and.arrow.up.left") {
+                CompactWindow.shared.open()
+            }
+            .help("Shrink Verbalog to a small window over your call, to take notes (⇧⌘K)")
+            .keyboardShortcut("k", modifiers: [.command, .shift])
             Button("End", systemImage: "stop.fill") {
                 Task { await recorder.stop() }
             }

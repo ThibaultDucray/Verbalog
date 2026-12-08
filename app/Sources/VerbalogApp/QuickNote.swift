@@ -54,6 +54,10 @@ final class QuickNotePanel {
     private var panel: NSPanel?
 
     func toggle() {
+        if CompactWindow.shared.isVisible {
+            CompactWindow.shared.focusNote()
+            return
+        }
         if let panel, panel.isVisible {
             panel.orderOut(nil)
             return
@@ -135,6 +139,11 @@ struct MenuBarContent: View {
         if recorder.isActive {
             Text(recorder.title)
             Button("Take a Note  ⌃⌥N") { QuickNotePanel.shared.toggle() }
+            if CompactWindow.shared.isVisible {
+                Button("Full Window") { CompactWindow.shared.close(showingMainWindow: true) }
+            } else {
+                Button("Compact Window") { CompactWindow.shared.open() }
+            }
             Button(recorder.isMicMuted ? "Unmute Mic  ⌃⌥M" : "Mute Mic  ⌃⌥M") { recorder.setMicMuted(!recorder.isMicMuted) }
             Button(recorder.isPaused ? "Resume" : "Pause") { recorder.togglePause(!recorder.isPaused) }
             Button("End Meeting") { Task { await recorder.stop() } }
@@ -154,7 +163,7 @@ struct MenuBarContent: View {
     }
 
     private func showMainWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        CompactWindow.shared.close(showingMainWindow: false)
+        MainWindow.show()
     }
 }

@@ -162,7 +162,7 @@ The search field above **New Meeting** looks through each meeting's title, folde
 
 The **Help** menu opens this manual on GitHub (**Verbalog Help**, ⌘?) and has the **Support Development** options (see [Supporting Verbalog](#supporting-verbalog)).
 
-Verbalog also has a **menu bar icon**. During a meeting it shows the elapsed time and lets you take a note, pause or end the meeting. Otherwise it offers New Meeting and Open Verbalog, and shows the progress of any processing.
+Verbalog also has a **menu bar icon**. During a meeting it shows the elapsed time and lets you take a note, switch between the compact and full windows, pause or end the meeting. Otherwise it offers New Meeting and Open Verbalog, and shows the progress of any processing.
 
 ---
 
@@ -224,7 +224,20 @@ If you leave the title empty, the meeting is called "Meeting". You can rename it
 
 ## 5. During a meeting
 
-The recording screen shows the timer, level meters, **Mute Mic**, **Pause** and **End** at the top. Below them are the title, the meeting details and **Edit Details…**, then two columns.
+The recording screen shows the timer, level meters, **Mute Mic**, **Pause**, **Compact** and **End** at the top. Below them are the title, the meeting details and **Edit Details…**, then two columns.
+
+### Compact window
+
+**Compact** (⇧⌘K), or **Compact Window** in the menu bar icon's menu, shrinks Verbalog to a small window that floats over your call, on every desktop. The full window hides meanwhile. Drag the compact window by its background to put it anywhere; it comes back there next time.
+
+It has two status lights, the timer, a note field, **Mute Mic**, **Pause**, **End**, and **Full Window** (the ↖↘ arrows), which brings the full window back. The last note saved shows underneath. Typing in it doesn't bring Verbalog to the front: your call app stays in front.
+
+| Light | Green | Amber | Red |
+|---|---|---|---|
+| **Mic** | **Mic OK**: sound reached the mic within the last minute | **Mic muted**, or **Mic silent**: no sound for a minute or more. Normal while only others speak on a call, but check the microphone if it lasts | **Mic lost**: the mic records nothing, and Verbalog is trying to reconnect it |
+| **Recording** | **Recording, transcribing** | **Paused**; **Recording, no live text** when the live preview is off, loading or unavailable; **Recording, live text behind** when sound arrives but the preview hasn't kept up for 90 seconds. The recording and final transcript aren't affected | **Not recording**: the mic is lost and there's no system audio |
+
+Hover over a light for the details. When the meeting ends, the full window comes back with processing. Clicking Verbalog's Dock icon also brings it back.
 
 ### Live column
 
@@ -236,7 +249,7 @@ You can turn it off in Settings. It's also skipped if its model isn't downloaded
 
 Type in the note field and press Return. The note is timestamped at your **first keystroke**, so it lines up with the moment you reacted to, not the moment you finished typing.
 
-Press **⌃⌥N from any app** to open a floating note field without leaving your call. Return saves and closes it; Esc closes it. It only works during a meeting.
+Press **⌃⌥N from any app** to open a floating note field without leaving your call. Return saves and closes it; Esc closes it. It only works during a meeting. With the compact window open, ⌃⌥N puts the cursor in its note field instead.
 
 Start a note with a prefix to give it a type:
 
@@ -676,6 +689,7 @@ The audio is kept, and the error is shown on the meeting. `~/.verbalog/backend.l
 | ⌘, | Settings |
 | ⌃⌥N | Quick note from any app, during a meeting |
 | ⌃⌥M | Mute or unmute your mic from any app, during a meeting |
+| ⇧⌘K | Compact window, during a meeting |
 | Return | Save a note; an empty line creates a bookmark |
 | Esc | Close the quick note, or cancel text editing |
 | ⌘Z | Undo the last transcript change |

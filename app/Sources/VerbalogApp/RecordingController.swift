@@ -78,6 +78,11 @@ final class RecordingController: ObservableObject {
     private var attentionRequest: Int?
     @Published private(set) var capturesSystem = false
     @Published var title = ""
+    /// Meeting time of the last audible sound, and of the last live transcript text: the
+    /// compact window's status lights compare them with the clock.
+    private(set) var lastMicSound: Double = 0
+    private(set) var lastAnySound: Double = 0
+    private(set) var lastLiveText: Double?
 
     /// The note being typed. Its timestamp is taken at the first keystroke, closer to
     /// the moment being commented on than the end of typing.
@@ -124,7 +129,7 @@ final class RecordingController: ObservableObject {
             systemSource: form.systemSource
         ))
         session.onLevels = { [weak self] levels in
-            Task { @MainActor in self?.levels = levels }
+            Task { @MainActor in self?.updateLevels(levels) }
         }
         session.onWarning = { [weak self] message in
             Task { @MainActor in self?.warnings.append(message) }
@@ -158,6 +163,9 @@ final class RecordingController: ObservableObject {
         draft = ""
         liveStatus = nil
         elapsed = 0
+        lastMicSound = 0
+        lastAnySound = 0
+        lastLiveText = nil
         setMicMuted(false)
         phase = .recording
         model.reloadSessions()
@@ -197,10 +205,25 @@ final class RecordingController: ObservableObject {
         }
     }
 
+    /// Above room noise, so that a silent or disconnected mic doesn't count as sound.
+    static let soundThreshold: Float = -55
+
+    private func updateLevels(_ levels: AudioLevels) {
+        self.levels = levels
+        let now = capture?.elapsed ?? elapsed
+        if levels.mic > Self.soundThreshold {
+            lastMicSound = now
+            lastAnySound = now
+        } else if levels.system > Self.soundThreshold {
+            lastAnySound = now
+        }
+    }
+
     private func handleLive(_ event: BackendEvent) {
         switch event.name {
         case "ready":
             liveStatus = nil
+            lastLiveText = capture?.elapsed ?? elapsed
         case "live":
             guard
                 let track = event.fields["track"] as? String,
@@ -209,6 +232,7 @@ final class RecordingController: ObservableObject {
                 let text = event.fields["text"] as? String
             else { return }
             live.append(LiveSegment(track: track, start: start, end: end, text: text, lang: event.fields["lang"] as? String))
+            lastLiveText = capture?.elapsed ?? elapsed
         case "warning":
             liveStatus = event.fields["message"] as? String
         default:
@@ -276,6 +300,7 @@ final class RecordingController: ObservableObject {
 
     func setMicMuted(_ muted: Bool) {
         capture?.setMicMuted(muted)
+        if isMicMuted && !muted { lastMicSound = capture?.elapsed ?? elapsed }
         isMicMuted = muted
         updateBadge()
     }
@@ -360,6 +385,8 @@ final class RecordingController: ObservableObject {
         try? model?.store.update(id: id, ["status": SessionStatus.recorded.rawValue, "duration": elapsed, "warnings": warnings])
         sessionID = nil
         phase = .idle
+        // The meeting's page shows processing: back to the full window.
+        CompactWindow.shared.close(showingMainWindow: true)
         model?.reloadSessions()
         // Off in Settings: several meetings in a row, processed later from each one's page.
         if processAfterwards, model?.configValue("session", "auto_process", default: true) ?? true {

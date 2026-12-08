@@ -99,6 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        true
+        // The Dock icon brings the full window back, even from the compact one.
+        MainActor.assumeIsolated {
+            if CompactWindow.shared.isVisible { CompactWindow.shared.close(showingMainWindow: true) }
+        }
+        return true
     }
 }
