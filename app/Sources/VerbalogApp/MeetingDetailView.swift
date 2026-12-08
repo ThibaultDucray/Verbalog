@@ -31,6 +31,8 @@ struct MeetingDetailView: View {
     @State private var newSpeakerRequest: NewSpeakerRequest?
     @State private var newSpeakerName = ""
     @StateObject private var player = SnippetPlayer()
+    @State private var editingTags = false
+    @State private var folderPrompt: FolderPrompt?
 
     private struct NewSpeakerRequest {
         let turn: Turn
@@ -69,7 +71,13 @@ struct MeetingDetailView: View {
         .task(id: session) {
             player.stop()
             load()
+            if let hint = model.transcriptSearchHint, hint.id == session.id {
+                search = hint.text
+                tab = .transcript
+                model.transcriptSearchHint = nil
+            }
         }
+        .folderPrompt($folderPrompt, model: model)
         .onDisappear { player.stop() }
         .onChange(of: audioTracks) { player.stop() }
         .sheet(isPresented: $showTransfer, onDismiss: load) {
@@ -227,11 +235,42 @@ struct MeetingDetailView: View {
             }
             .font(.callout)
             .foregroundStyle(.secondary)
+            organizer
             speakerChips
             WarningList(warnings: session.warnings ?? [])
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+    }
+
+    /// Folder and tags: how the meeting is filed in the sidebar.
+    private var organizer: some View {
+        HStack(spacing: 8) {
+            Menu {
+                MoveToFolderMenu(session: session) { folderPrompt = .create(moving: [session.id]) }
+            } label: {
+                Label(session.folder ?? L("No Folder"), systemImage: "folder")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Move to a folder")
+            ForEach(session.tags ?? [], id: \.self) { tag in
+                Text("#\(tag)")
+                    .foregroundStyle(.tint)
+            }
+            Button {
+                editingTags = true
+            } label: {
+                Label((session.tags ?? []).isEmpty ? L("Add Tags") : L("Edit Tags"), systemImage: "tag")
+            }
+            .buttonStyle(.borderless)
+            .popover(isPresented: $editingTags, arrowEdge: .bottom) {
+                TagEditor(sessionID: session.id)
+                    .padding(16)
+                    .frame(width: 320)
+            }
+        }
+        .font(.callout)
     }
 
     private var speakerChips: some View {
@@ -427,12 +466,16 @@ private struct TranscriptList: View {
         return all.filter { item in
             switch item {
             case .turn(let turn):
-                turn.text.localizedCaseInsensitiveContains(search)
-                    || (transcript.speakers[turn.label]?.display.localizedCaseInsensitiveContains(search) ?? false)
+                matches(turn.text) || matches(transcript.speakers[turn.label]?.display ?? "")
             case .note(let note):
-                note.text.localizedCaseInsensitiveContains(search)
+                matches(note.text)
             }
         }
+    }
+
+    /// Case and accents ignored, as in the sidebar's search.
+    private func matches(_ text: String) -> Bool {
+        text.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     var body: some View {

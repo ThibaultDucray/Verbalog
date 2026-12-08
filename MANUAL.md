@@ -52,7 +52,7 @@ Drag Verbalog from Applications to the Trash, then delete what it installed and 
 |---|---|
 | `~/Library/Application Support/Verbalog` | Python and packages |
 | `~/Library/Caches/Verbalog` | Download and bytecode caches |
-| `~/Library/Preferences/app.verbalog.Verbalog.plist` | Interface preferences: language, remembered audio sources, your custom LLM site, support reminders |
+| `~/Library/Preferences/app.verbalog.Verbalog.plist` | Interface preferences: language, remembered audio sources, your custom LLM site, sidebar sorting and open folders, support reminders |
 | `~/.cache/huggingface/hub` | The models, in the `models--mlx-community--whisper-*` and `models--pyannote--*` folders. Other apps may share this cache |
 | `~/.verbalog` | Your settings, lists, voiceprints, and the working folder of every meeting still listed in Verbalog |
 | `~/Verbalog`, or the folder chosen in Settings | Your exported transcripts: keep them if you want them |
@@ -126,7 +126,7 @@ The Status & Models screen also flags:
 
 - **New Meeting**, at the top of the sidebar, starts a meeting. It's unavailable while one is recording.
 - **Import Recording** (⌘I) turns an audio or video file recorded elsewhere into a meeting (see [Importing a recording](#importing-a-recording)).
-- **Meetings** lists your meetings, newest first. The sidebar's search looks through titles only.
+- **Meetings** lists your folders, then the meetings in no folder. New meetings always land there.
 - **Status & Models** is at the bottom of the sidebar.
 
 Each meeting shows an icon for its state:
@@ -139,6 +139,26 @@ Each meeting shows an icon for its state:
 | Hourglass | Recorded but not transcribed yet |
 | Red triangle | Processing failed; the audio is kept |
 | No icon | Finished |
+
+### Folders and tags
+
+Folders and tags organize meetings once they're over. A meeting is in at most one folder, and can have any number of tags.
+
+| To | Do this |
+|---|---|
+| Create a folder | Click the folder button on the **Meetings** header, or **Move To › New Folder…** on a meeting |
+| File a meeting | Drag it onto a folder, or right-click it and choose **Move To** |
+| Take it out of its folder | Drag it onto the **Meetings** header, or **Move To › Meetings (No Folder)** |
+| Rename or delete a folder | Right-click it. Deleting a folder moves its meetings back to Meetings; none is deleted |
+| Tag a meeting | Right-click it and choose **Tags…**, or click **Add Tags** under the meeting's title. Tags you've used before are suggested |
+
+The folder menu and the tags also appear under a meeting's title. Folders and tags stay on your Mac, in the meeting's `session.json` and `~/.verbalog/library.json`. They aren't exported or sent to an LLM.
+
+### Sorting, filtering and searching
+
+The filter button on the **Meetings** header sorts meetings (newest or oldest first, by title, or longest first), and can show only meetings with given tags. Choosing several tags shows the meetings that have all of them.
+
+The search field above **New Meeting** looks through each meeting's title, folder, tags and participants, and also through what was said, speaker names, notes and the summary. Case and accents are ignored, and with several words, a meeting must contain them all. Results show as one list, with each meeting's folder and, when the words were found in the text, the passage where they appear. Opening a result filters its transcript by the same search.
 
 The **Help** menu opens this manual on GitHub (**Verbalog Help**, ⌘?) and has the **Support Development** options (see [Supporting Verbalog](#supporting-verbalog)).
 
@@ -349,7 +369,7 @@ The header shows the date, meeting type, duration and languages, plus any warnin
 
 ### Finding things
 
-**Search transcript** in the toolbar filters the blocks to those containing your text, matching what was said, speaker names and notes.
+**Search transcript** in the toolbar filters the blocks to those containing your text, matching what was said, speaker names and notes. Case and accents are ignored.
 
 ### Correcting speakers
 
@@ -575,6 +595,7 @@ The [privacy notice](PRIVACY.md) lists everything Verbalog stores, for how long,
 |---|---|
 | `~/Verbalog` | Exports: `<date>_<title>.md`, `.json` and `_synthese.md` |
 | `~/.verbalog/sessions/<id>/` | Working data per meeting, private to your user: audio until deleted, notes, transcript, pseudonym table, undo history |
+| `~/.verbalog/library.json` | The names of your meeting folders |
 | `~/.verbalog/config.toml` | Your settings |
 | `~/.verbalog/glossary.txt`, `sensitive.txt` | Your lists |
 | `~/.verbalog/voiceprints/` | Encrypted voiceprints |

@@ -59,6 +59,33 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(store.load(id: meta.id)?.title, "Nouveau")
     }
 
+    func testFoldersAndTags() throws {
+        let store = SessionStore(home: tempHome())
+        func make(_ title: String) throws -> String {
+            try store.create(title: title, mode: .visio, headset: true, roomCount: nil, remoteCount: nil, participants: [], micDevice: nil, systemSource: nil).id
+        }
+        let a = try make("A"), b = try make("B")
+        XCTAssertNil(store.load(id: a)?.folder, "a new meeting lands at the root")
+
+        try store.createFolder("  Empty  ")
+        try store.move(id: a, to: "Clients")
+        try store.move(id: b, to: "Clients")
+        XCTAssertEqual(store.folders(for: store.list()), ["Clients", "Empty"])
+
+        try store.renameFolder("Clients", to: "Customers")
+        XCTAssertEqual(store.load(id: a)?.folder, "Customers")
+        XCTAssertEqual(store.folders(for: store.list()), ["Customers", "Empty"])
+
+        try store.move(id: b, to: nil)
+        XCTAssertNil(store.load(id: b)?.folder)
+        try store.deleteFolder("Customers")
+        XCTAssertNil(store.load(id: a)?.folder, "deleting a folder keeps its meetings, at the root")
+        XCTAssertEqual(store.folders(for: store.list()), ["Empty"])
+
+        try store.setTags(id: a, [" budget ", "Budget", "", "Q3"])
+        XCTAssertEqual(store.load(id: a)?.tags, ["budget", "Q3"])
+    }
+
     func testDirectoryPermissionsAndUniqueIDs() throws {
         let store = SessionStore(home: tempHome())
         let date = Date()

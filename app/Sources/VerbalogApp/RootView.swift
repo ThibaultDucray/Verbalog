@@ -8,36 +8,10 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var recorder: RecordingController
     @EnvironmentObject private var support: SupportModel
-    @State private var search = ""
-
-    private var filtered: [SessionMeta] {
-        guard !search.isEmpty else { return model.sessions }
-        return model.sessions.filter { $0.title.localizedCaseInsensitiveContains(search) }
-    }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $model.selection) {
-                Label("New Meeting", systemImage: "plus.circle.fill")
-                    .tag(Selection.newMeeting)
-                    .selectionDisabled(recorder.isActive)
-                    .foregroundStyle(recorder.isActive ? .secondary : .primary)
-                Label("Import Recording", systemImage: "square.and.arrow.down")
-                    .tag(Selection.importRecording)
-
-                Section("Meetings") {
-                    if filtered.isEmpty {
-                        Text(search.isEmpty ? "No meetings yet" : "No results")
-                            .foregroundStyle(.secondary)
-                            .font(.callout)
-                    }
-                    ForEach(filtered) { session in
-                        SessionRow(session: session)
-                            .tag(Selection.session(session.id))
-                    }
-                }
-            }
-            .searchable(text: $search, placement: .sidebar, prompt: "Search")
+            Sidebar()
             .safeAreaInset(edge: .bottom) { statusFooter }
             .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 360)
         } detail: {
@@ -106,46 +80,6 @@ struct RootView: View {
         }
         .buttonStyle(.plain)
         .background(.bar)
-    }
-}
-
-private struct SessionRow: View {
-    @EnvironmentObject private var model: AppModel
-    let session: SessionMeta
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(session.title)
-                .lineLimit(1)
-            HStack(spacing: 6) {
-                badge
-                if let date = session.createdDate {
-                    Text(date.formatted(date: .abbreviated, time: .shortened))
-                }
-                if let duration = session.duration, duration > 0 {
-                    Text("· \(TimeFormat.minutes(duration))")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 2)
-    }
-
-    @ViewBuilder
-    private var badge: some View {
-        if model.recorder.sessionID == session.id {
-            Image(systemName: "record.circle.fill").foregroundStyle(.red)
-        } else if model.jobs[session.id] != nil {
-            ProgressView().controlSize(.mini)
-        } else {
-            switch session.status {
-            case .review: Image(systemName: "person.crop.circle.badge.questionmark").foregroundStyle(.orange)
-            case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            case .recorded, .recording, .processing: Image(systemName: "hourglass").foregroundStyle(.orange)
-            case .done: EmptyView()
-            }
-        }
     }
 }
 

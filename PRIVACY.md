@@ -29,7 +29,7 @@ All of this stays on your Mac. Folders under `~/.verbalog` are readable only by 
 | Data | Where | Kept until |
 |---|---|---|
 | Audio: your microphone (`mic.wav`) and the call's sound (`system.wav`) | `~/.verbalog/sessions/<meeting>/` | The transcript is validated, then deleted automatically when **Delete audio after** says: by default right away, or once the transcript is copied or sent, or after 2, 7 or 30 days. Kept until you click **Delete Audio** if you choose **Manually**, or if Verbalog warns that something may be missing |
-| Meeting details: title, date, type, languages, expected participants' names, audio sources | Same folder, `session.json` | The meeting is deleted |
+| Meeting details: title, date, type, languages, expected participants' names, audio sources, folder and tags | Same folder, `session.json` | The meeting is deleted |
 | Your notes, including private `~` notes | Same folder, `notes.jsonl` | The meeting is deleted |
 | The provisional live transcript | Same folder, `live.jsonl` | The meeting is deleted |
 | The transcript, with word timings, speaker names, and a few short quotes per speaker for the review screen | Same folder, `transcript.json` | The meeting is deleted |
@@ -53,8 +53,9 @@ A voiceprint lets Verbalog recognize someone's voice in later meetings. It's opt
 |---|---|
 | Settings, including your name | `~/.verbalog/config.toml` |
 | Your glossary and sensitive terms lists | `~/.verbalog/glossary.txt`, `sensitive.txt` |
+| The names of your meeting folders | `~/.verbalog/library.json` |
 | Technical log of the last processing run: progress and error messages, which may include a meeting's title or file paths, but no audio | `~/.verbalog/backend.log` |
-| Interface preferences: language, remembered audio sources, your custom LLM site, and for the support invitation, the identifiers of finished meetings (their date and title), used only to count them | `~/Library/Preferences/app.verbalog.Verbalog.plist` |
+| Interface preferences: language, remembered audio sources, your custom LLM site, sidebar sorting and open folders, and for the support invitation, the identifiers of finished meetings (their date and title), used only to count them | `~/Library/Preferences/app.verbalog.Verbalog.plist` |
 | Hugging Face token, Anthropic API key, voiceprint key | macOS Keychain, service `verbalog` |
 | Python, its packages and caches: no personal data | `~/Library/Application Support/Verbalog`, `~/Library/Caches/Verbalog` |
 | Speech models: no personal data | `~/.cache/huggingface/hub` |

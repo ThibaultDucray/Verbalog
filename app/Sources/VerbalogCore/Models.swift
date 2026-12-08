@@ -88,6 +88,9 @@ public struct SessionMeta: Codable, Identifiable, Hashable, Sendable {
     public var coverage: Double?
     /// When the transcript passed validation: the audio may then go by itself (verbalog/cleanup.py).
     public var audio_validated_at: String?
+    /// Where the sidebar files it: nil at the root, where new meetings land.
+    public var folder: String?
+    public var tags: [String]?
 
     public var createdDate: Date? {
         ISO8601DateFormatter.withTimeZone.date(from: created_at)

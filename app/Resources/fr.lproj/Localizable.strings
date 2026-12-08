@@ -188,7 +188,6 @@
 "Save Token" = "Enregistrer le jeton";
 "Save as Summary" = "Enregistrer comme synthèse";
 "Saved in Keychain" = "Enregistré dans le Trousseau";
-"Search" = "Rechercher";
 "Search transcript" = "Rechercher dans la transcription";
 "Searching for sensitive terms locally…" = "Recherche locale des termes sensibles…";
 "Send the transcript to your LLM, then paste its response: real names are restored if it was pseudonymized." = "Envoyez la transcription à votre LLM, puis collez sa réponse : les vrais noms seront restaurés si elle était pseudonymisée.";
@@ -369,3 +368,38 @@
 "Delete this meeting's audio now" = "Supprimer maintenant l'audio de cette réunion";
 "You will no longer be able to listen to the transcript or transcribe this meeting again." = "Vous ne pourrez plus réécouter la transcription ni retranscrire cette réunion.";
 "Leave empty to keep “Speaker”." = "Laissez vide pour garder « Intervenant ».";
+
+/* Folders, tags, sorting and search in the sidebar */
+"Newest First" = "Plus récentes d'abord";
+"Oldest First" = "Plus anciennes d'abord";
+"Longest First" = "Plus longues d'abord";
+"Rename Folder" = "Renommer le dossier";
+"New Folder" = "Nouveau dossier";
+"Create" = "Créer";
+"Search meetings and transcripts" = "Rechercher réunions et transcriptions";
+"Drop a meeting here to take it out of its folder" = "Déposez une réunion ici pour la sortir de son dossier";
+"Searching…" = "Recherche…";
+"%lld result(s)" = "%lld résultat(s)";
+"Sort By" = "Trier par";
+"Show Only Meetings Tagged" = "N'afficher que les réunions étiquetées";
+"Show All Meetings" = "Afficher toutes les réunions";
+"Sort and filter" = "Trier et filtrer";
+"Drag meetings here" = "Glissez des réunions ici";
+"Rename…" = "Renommer…";
+"Delete Folder…" = "Supprimer le dossier…";
+"Tags…" = "Étiquettes…";
+"Move To" = "Déplacer vers";
+"Meetings (No Folder)" = "Réunions (aucun dossier)";
+"New Folder…" = "Nouveau dossier…";
+"Tags" = "Étiquettes";
+"No tags yet." = "Aucune étiquette pour l'instant.";
+"Remove this tag" = "Retirer cette étiquette";
+"Add a tag" = "Ajouter une étiquette";
+"Done" = "OK";
+"Delete the folder “%@”?" = "Supprimer le dossier « %@ » ?";
+"Its meetings aren't deleted: they go back to Meetings." = "Ses réunions ne sont pas supprimées : elles retournent dans Réunions.";
+"Delete Folder" = "Supprimer le dossier";
+"No Folder" = "Aucun dossier";
+"Move to a folder" = "Déplacer vers un dossier";
+"Add Tags" = "Ajouter des étiquettes";
+"Edit Tags" = "Modifier les étiquettes";

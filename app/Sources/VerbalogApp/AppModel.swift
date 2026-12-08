@@ -37,6 +37,10 @@ final class AppModel: ObservableObject {
     let support = SupportModel()
 
     @Published var sessions: [SessionMeta] = []
+    /// The sidebar's folders, empty ones included.
+    @Published private(set) var folders: [String] = []
+    /// Set when a sidebar search result is opened: the meeting filters its transcript the same way.
+    var transcriptSearchHint: (id: String, text: String)?
     @Published var selection: Selection?
     @Published var jobs: [String: JobProgress] = [:]
     /// Meetings waiting to be processed, the first one running: one at a time, since each
@@ -92,6 +96,7 @@ final class AppModel: ObservableObject {
 
     func reloadSessions() {
         sessions = store.list()
+        folders = store.folders(for: sessions)
     }
 
     func meta(_ id: String) -> SessionMeta? {
@@ -409,6 +414,51 @@ final class AppModel: ObservableObject {
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         runSimple(["purge-audio", id])
+    }
+
+    // MARK: Folders and tags
+
+    var allTags: [String] {
+        var seen = Set<String>()
+        return sessions.flatMap { $0.tags ?? [] }
+            .filter { seen.insert($0.lowercased()).inserted }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    private func organize(_ change: () throws -> Void) {
+        do {
+            try change()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        reloadSessions()
+    }
+
+    /// nil puts the meeting back at the root.
+    func move(_ ids: [String], to folder: String?) {
+        organize { for id in ids { try store.move(id: id, to: folder) } }
+    }
+
+    func setTags(_ id: String, _ tags: [String]) {
+        organize { try store.setTags(id: id, tags) }
+    }
+
+    func createFolder(_ name: String) {
+        organize { try store.createFolder(name) }
+    }
+
+    func renameFolder(_ old: String, to new: String) {
+        organize { try store.renameFolder(old, to: new) }
+    }
+
+    func deleteFolder(_ name: String) {
+        let alert = NSAlert()
+        alert.messageText = L("Delete the folder “\(name)”?")
+        alert.informativeText = L("Its meetings aren't deleted: they go back to Meetings.")
+        alert.addButton(withTitle: L("Delete Folder"))
+        alert.addButton(withTitle: L("Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        organize { try store.deleteFolder(name) }
     }
 
     // MARK: Audio
