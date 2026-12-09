@@ -228,7 +228,7 @@ The recording screen shows the timer, level meters, **Mute Mic**, **Pause**, **C
 
 ### Compact window
 
-**Compact** (⇧⌘K), or **Compact Window** in the menu bar icon's menu, shrinks Verbalog to a small window that floats over your call, on every desktop. The full window hides meanwhile. Drag the compact window by its background to put it anywhere; it comes back there next time.
+**Compact** (⇧⌘K), or **Compact Window** in the menu bar icon's menu, shrinks Verbalog to a small window that floats over your call, on every desktop. The full window hides meanwhile. Drag it by the ☰ handle on its left, or by any empty part, to put it anywhere; it comes back there next time. The first time, it opens at the top right of the screen the full window was on.
 
 It has two status lights, the timer, a note field, **Mute Mic**, **Pause**, **End**, and **Full Window** (the ↖↘ arrows), which brings the full window back. The last note saved shows underneath. Typing in it doesn't bring Verbalog to the front: your call app stays in front.
 

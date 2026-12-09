@@ -129,14 +129,20 @@ final class CompactWindow {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.contentView = NSHostingView(rootView: CompactRecordingView(recorder: AppModel.shared.recorder, focus: focus))
-        // Remembered between meetings, so it comes back where it was put.
-        if !panel.setFrameUsingName("VerbalogCompact") {
-            if let screen = NSScreen.main?.visibleFrame {
-                panel.setFrameOrigin(NSPoint(x: screen.maxX - 500, y: screen.maxY - 160))
-            }
-        }
+        place(panel)
         panel.setFrameAutosaveName("VerbalogCompact")
         return panel
+    }
+
+    /// Where the user last put it, as long as that's still on a screen. Otherwise the top right
+    /// corner of the screen the full window is on, rather than whichever macOS calls main.
+    private func place(_ panel: NSPanel) {
+        if panel.setFrameUsingName("VerbalogCompact"),
+           NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
+            return
+        }
+        guard let screen = (MainWindow.screen ?? NSScreen.main)?.visibleFrame else { return }
+        panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - panel.frame.width - 20, y: screen.maxY - 20))
     }
 }
 
@@ -161,6 +167,9 @@ enum MainWindow {
     }
 
     @MainActor
+    static var screen: NSScreen? { window?.screen }
+
+    @MainActor
     static func show() {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -180,6 +189,10 @@ private struct CompactRecordingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.tertiary)
+                    .overlay(WindowDragArea(showsHand: true))
+                    .help("Drag to move")
                 light(recorder.micLight)
                 light(recorder.recordingLight)
                 Spacer(minLength: 4)
@@ -209,6 +222,8 @@ private struct CompactRecordingView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(width: 480)
+        // Without a title bar, any empty part of the window drags it.
+        .background(WindowDragArea())
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
         .onChange(of: focus.token) { noteFocused = true }
@@ -269,4 +284,31 @@ private struct CompactRecordingView: View {
         .buttonStyle(.bordered)
         .controlSize(.regular)
     }
+}
+
+/// Moves the window when dragged: what a title bar would do.
+private struct WindowDragArea: NSViewRepresentable {
+    var showsHand = false
+
+    final class DragView: NSView {
+        var showsHand = false
+
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
+
+        override var mouseDownCanMoveWindow: Bool { true }
+
+        override func resetCursorRects() {
+            if showsHand { addCursorRect(bounds, cursor: .openHand) }
+        }
+    }
+
+    func makeNSView(context: Context) -> DragView {
+        let view = DragView()
+        view.showsHand = showsHand
+        return view
+    }
+
+    func updateNSView(_ view: DragView, context: Context) {}
 }

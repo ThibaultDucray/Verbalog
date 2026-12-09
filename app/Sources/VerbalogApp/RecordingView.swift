@@ -96,30 +96,77 @@ struct RecordingView: View {
         .padding(.vertical, 10)
     }
 
+    /// The first layout that fits the window: one line, then the buttons on a line of their
+    /// own, then without "REC" and with icon-only buttons. Never words squeezed letter by letter.
     private var controlsRow: some View {
-        HStack(spacing: 18) {
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(recorder.isPaused ? Color.orange : Color.red)
-                    .frame(width: 11, height: 11)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 18) {
+                clock(showsLabel: true)
+                Spacer(minLength: 12)
+                meters
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 18) {
+                    clock(showsLabel: true)
+                    Spacer(minLength: 12)
+                    meters
+                }
+                HStack(spacing: 10) {
+                    Spacer(minLength: 0)
+                    buttons
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    clock(showsLabel: false)
+                    Spacer(minLength: 8)
+                    meters
+                }
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    buttons.labelStyle(.iconOnly)
+                }
+            }
+        }
+    }
+
+    private func clock(showsLabel: Bool) -> some View {
+        HStack(spacing: 7) {
+            Circle()
+                .fill(recorder.isPaused ? Color.orange : Color.red)
+                .frame(width: 11, height: 11)
+                .help(recorder.isPaused ? "PAUSE" : "REC")
+            if showsLabel {
                 Text(recorder.isPaused ? "PAUSE" : "REC")
                     .font(.callout.weight(.semibold))
-                Text(TimeFormat.hms(recorder.elapsed))
-                    .font(.system(.title3, design: .monospaced))
-                    .monospacedDigit()
                     .fixedSize()
             }
-            Spacer()
+            Text(TimeFormat.hms(recorder.elapsed))
+                .font(.system(.title3, design: .monospaced))
+                .monospacedDigit()
+                .fixedSize()
+        }
+    }
+
+    private var meters: some View {
+        HStack(spacing: 18) {
             if recorder.isMicMuted {
                 Label("Muted", systemImage: "mic.slash.fill")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.orange)
+                    .fixedSize()
             } else {
                 LevelMeter(title: L("Mic"), level: recorder.levels.mic)
             }
             if capturesSystem {
                 LevelMeter(title: L("System"), level: recorder.levels.system)
             }
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
             Button(recorder.isMicMuted ? "Unmute Mic" : "Mute Mic", systemImage: recorder.isMicMuted ? "mic.fill" : "mic.slash") {
                 recorder.setMicMuted(!recorder.isMicMuted)
             }
@@ -139,6 +186,7 @@ struct RecordingView: View {
             .tint(.red)
             .disabled(recorder.phase == .stopping)
         }
+        .fixedSize()
     }
 
     private var mutedBanner: some View {

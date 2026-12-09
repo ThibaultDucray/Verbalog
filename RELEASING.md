@@ -52,4 +52,8 @@ The result is in `build/dist/`. Upload it with `gh release create v0.2.0 build/d
 
 An app whose `uv.lock` differs from the installed one shows **Update needed** in Status & Models, and installs the new packages from there. Changing only Swift or the `verbalog` code needs no reinstall: that code runs from the app itself.
 
+Dependabot (`.github/dependabot.yml`) opens one pull request a month that refreshes `uv.lock`, and another for the GitHub Actions. Merge them once the Tests workflow is green, ideally just before a release, so users reinstall at most once per release. Security fixes arrive as separate pull requests as soon as they're published, provided Dependabot alerts and security updates are turned on in the repository's Settings › Code security. Before merging a lock update, check the release notes of any package that changed major version, and try a real transcription with a local build: the tests don't load the models.
+
+To refresh the lock by hand instead, run `uv lock --upgrade`, then `uv sync --all-extras` and `uv run python -m pytest`.
+
 To update the bundled `uv`, change `UV_VERSION` and `UV_SHA256` together in `scripts/build-app.sh`, taking the checksum from the `.sha256` file of the uv release.

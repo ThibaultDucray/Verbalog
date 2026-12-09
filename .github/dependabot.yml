@@ -1,0 +1,31 @@
+# Keeps the pinned Python packages (uv.lock) and the GitHub Actions up to date.
+# Each run opens at most one grouped pull request per ecosystem; the Tests workflow runs on it.
+# Every uv.lock change makes users reinstall the backend at their next launch, so updates are
+# batched monthly and shipped with a release. Security fixes come separately, as soon as they're
+# published, once Dependabot alerts are on (Settings › Code security). See RELEASING.md.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      python-packages:
+        applies-to: version-updates
+        patterns: ["*"]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: "Python packages:"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Actions:"
