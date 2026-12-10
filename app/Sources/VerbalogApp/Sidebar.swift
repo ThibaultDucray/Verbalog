@@ -328,31 +328,55 @@ struct Sidebar: View {
         .accessibilityLabel("Sort and filter")
     }
 
+    /// Flat rows rather than a DisclosureGroup: with a collapsed DisclosureGroup above it, the sidebar
+    /// list loses track of a selection made in code (the newest meeting at launch) and leaves it
+    /// highlighted next to the one clicked afterwards.
+    @ViewBuilder
     private func folderGroup(_ folder: String) -> some View {
         let contents = sessions(in: folder)
-        return DisclosureGroup(isExpanded: isExpanded(folder)) {
+        let open = isExpanded(folder)
+        folderRow(folder, count: contents.count, open: open)
+        if open.wrappedValue {
             ForEach(contents) { session in
                 row(session)
+                    .padding(.leading, Self.folderIndent)
             }
             if contents.isEmpty {
                 Text("Drag meetings here")
                     .foregroundStyle(.tertiary)
                     .font(.callout)
+                    .padding(.leading, Self.folderIndent)
             }
-        } label: {
+        }
+    }
+
+    private static let folderIndent: CGFloat = 18
+
+    private func folderRow(_ folder: String, count: Int, open: Binding<Bool>) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                .frame(width: 14)
             Label(folder, systemImage: "folder")
-                .badge(contents.count)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { isExpanded(folder).wrappedValue.toggle() }
-                .background(dropTarget == folder ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 5))
-                .dropDestination(for: String.self) { ids, _ in
-                    drop(ids, into: folder)
-                } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
-                .contextMenu {
-                    Button("Rename…") { folderPrompt = .rename(folder) }
-                    Button("Delete Folder…") { model.deleteFolder(folder) }
-                }
+        }
+        .badge(count)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.easeInOut(duration: 0.15)) { open.wrappedValue.toggle() } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(open.wrappedValue ? Text("Expanded") : Text("Collapsed"))
+        .accessibilityAction { open.wrappedValue.toggle() }
+        .help(open.wrappedValue ? "Collapse" : "Expand")
+        .background(dropTarget == folder ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .dropDestination(for: String.self) { ids, _ in
+            drop(ids, into: folder)
+        } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
+        .contextMenu {
+            Button("Rename…") { folderPrompt = .rename(folder) }
+            Button("Delete Folder…") { model.deleteFolder(folder) }
         }
     }
 
