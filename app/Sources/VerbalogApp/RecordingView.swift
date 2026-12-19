@@ -224,13 +224,18 @@ struct RecordingView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Live").font(.headline)
-                Text("provisional, no speakers").font(.caption).foregroundStyle(.secondary)
+                Text("provisional, no speakers yet").font(.caption).foregroundStyle(.secondary)
             }
             .padding(12)
             if let status = recorder.liveStatus {
                 Text(status).font(.callout).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.bottom, 8)
             }
-            LiveTranscriptList(segments: recorder.live, follow: true)
+            let meta = model.sessions.first { $0.id == recorder.sessionID }
+            LiveTranscriptList(
+                segments: recorder.live, follow: true, notes: recorder.meetingNotes,
+                canName: { $0.track != "mic" || meta?.mode != .visio },
+                participants: meta?.participants ?? [], duration: recorder.elapsed
+            )
         }
     }
 
@@ -257,21 +262,10 @@ struct RecordingView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        if recorder.notes.isEmpty {
-                            legend
-                        }
-                        ForEach(recorder.notes) { note in
-                            NoteRow(t: note.t, kind: note.kind, text: note.body).id(note.id)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                }
-                .onChange(of: recorder.notes.count) {
-                    if let last = recorder.notes.last { proxy.scrollTo(last.id, anchor: .bottom) }
-                }
+            if let notes = recorder.meetingNotes {
+                ProvisionalNotesList(notes: notes, duration: recorder.elapsed, follow: true, emptyHint: AnyView(legend))
+            } else {
+                Spacer()
             }
             Divider()
             HStack(spacing: 8) {
@@ -445,6 +439,8 @@ struct NoteRow: View {
     let t: Double
     let kind: NoteKind
     let text: String
+    /// A name given on a sentence of the live transcript.
+    var onSentence = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -457,45 +453,14 @@ struct NoteRow: View {
             Text(text.isEmpty ? kind.title : text)
                 .foregroundStyle(text.isEmpty ? .secondary : .primary)
                 .textSelection(.enabled)
+            if onSentence {
+                Image(systemName: "text.quote")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Given on a sentence of the live transcript")
+            }
             Spacer(minLength: 0)
         }
     }
 }
 
-struct LiveTranscriptList: View {
-    let segments: [LiveSegment]
-    var follow = false
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 9) {
-                    if segments.isEmpty {
-                        Text("Text appears here as soon as someone speaks.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(segments) { segment in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(TimeFormat.hms(segment.start))
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                            Image(systemName: segment.track == "mic" ? "mic" : "speaker.wave.2")
-                                .font(.caption)
-                                .foregroundStyle(segment.track == "mic" ? Color.blue : Color.teal)
-                                .accessibilityLabel(segment.track == "mic" ? "Mic" : "System")
-                            Text(segment.text).textSelection(.enabled)
-                            Spacer(minLength: 0)
-                        }
-                        .id(segment.id)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
-            }
-            .onChange(of: segments.count) {
-                if follow, let last = segments.last { proxy.scrollTo(last.id, anchor: .bottom) }
-            }
-        }
-    }
-}

@@ -95,13 +95,11 @@ struct PendingView: View {
             } else {
                 Text("No audio for this meeting.").foregroundStyle(.secondary)
             }
-            let live = model.store.liveSegments(id: session.id)
-            if !live.isEmpty {
-                Divider()
-                Text("Provisional transcript").font(.headline)
-                LiveTranscriptList(segments: live)
+            Divider()
+            PendingWorkspace(session: session, store: model.store, patterns: model.configValue("speakers", "naming_patterns", default: [])) {
+                model.errorMessage = $0
             }
-            Spacer()
+            .id(session.id)
             Button("Delete This Meeting", role: .destructive) { model.delete(session.id) }
         }
         .padding(24)
@@ -121,6 +119,64 @@ struct PendingView: View {
                     model.errorMessage = L("Meeting details not saved: \(error.localizedDescription)")
                 }
             }
+        }
+    }
+}
+
+/// The live transcript and notes of a meeting waiting to be processed, editable as during
+/// the meeting: processing uses the notes, names and word fixes made here.
+private struct PendingWorkspace: View {
+    let session: SessionMeta
+    @StateObject private var notes: MeetingNotes
+    private let live: [LiveSegment]
+    @State private var adding: NoteDraft?
+
+    init(session: SessionMeta, store: SessionStore, patterns: [String], onError: @escaping (String) -> Void) {
+        self.session = session
+        _notes = StateObject(wrappedValue: MeetingNotes(sessionID: session.id, store: store, patterns: patterns, onError: onError))
+        live = store.liveSegments(id: session.id)
+    }
+
+    private var duration: Double { max(session.duration ?? 0, live.last?.end ?? 0) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Provisional transcript").font(.headline).padding(.horizontal, 12)
+                if live.isEmpty {
+                    Text(session.imported == true ? "Imported recordings have no provisional transcript." : "No provisional transcript for this meeting.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                    Spacer()
+                } else {
+                    LiveTranscriptList(
+                        segments: live, notes: notes,
+                        canName: { $0.track != "mic" || session.mode != .visio },
+                        participants: session.participants ?? [], duration: duration
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Notes").font(.headline)
+                    Spacer()
+                    Button("Add Note…", systemImage: "plus") { adding = .adding(at: 0) }
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 12)
+                NoteSyntaxLegend(compact: true, includesNaming: true).padding(.horizontal, 12)
+                ProvisionalNotesList(notes: notes, duration: duration, emptyHint: AnyView(
+                    Text("No notes yet.").font(.callout).foregroundStyle(.secondary)
+                ))
+            }
+            .frame(width: 320)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .sheet(item: $adding) { draft in
+            NoteEditorSheet(draft: draft, duration: duration, includesNaming: true, onSave: { notes.add($0.text, at: $0.time) }, onDelete: nil)
         }
     }
 }

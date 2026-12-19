@@ -108,14 +108,35 @@ final class CoreTests: XCTestCase {
 
     func testNotesAreOnePerLine() throws {
         let url = tempHome().appendingPathComponent("notes.jsonl")
-        let notes = try NotesFile(url: url)
-        try notes.append(t: 1.23456, text: "! été", epochMs: 1)
-        try notes.append(t: 2, text: "", epochMs: 2)
+        let notes = NotesFile(url: url)
+        try notes.save(JournalNote(id: "a", t: 1.23456, text: "! été"), epochMs: 1)
+        try notes.save(JournalNote(id: "b", t: 2, text: ""))
         let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
         XCTAssertEqual(lines.count, 2)
         let first = try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as! [String: Any]
         XCTAssertEqual(first["t"] as? Double, 1.235)
         XCTAssertEqual(first["text"] as? String, "! été")
+    }
+
+    func testNotesJournalReplaysEditsLikeTheBackend() throws {
+        let url = tempHome().appendingPathComponent("notes.jsonl")
+        // A note from before ids, then edits: same rules as verbalog/notes.py.
+        try Data("{\"t\": 5, \"text\": \"old\"}\n".utf8).write(to: url)
+        let notes = NotesFile(url: url)
+        try notes.save(JournalNote(id: "a", t: 3, text: "first"))
+        try notes.save(JournalNote(id: "b", t: 4, text: "@Marc", track: "system"))
+        try notes.save(JournalNote(id: "a", t: 6, text: "# moved"))
+        try notes.save(JournalNote(id: "line-0", t: 5, text: "old, edited"))
+        try notes.delete(id: "b")
+        XCTAssertEqual(notes.load().map(\.text), ["old, edited", "# moved"])
+        try notes.save(JournalNote(id: "c", t: 1, text: "@Jim", track: "mic"))
+        XCTAssertEqual(notes.load().first?.track, "mic")
+    }
+
+    func testWordFixesReplaceWholeWordsIgnoringCase() {
+        let fixes = [WordFix(heard: "MDM", write: "Intune"), WordFix(heard: "tout à", write: "tout à fait")]
+        XCTAssertEqual(WordFix.apply(fixes, to: "Le mdm, MDMs et tout   à l'heure"), "Le Intune, MDMs et tout à fait l'heure")
+        XCTAssertEqual(WordFix.apply([WordFix(heard: "a.b", write: "$1")], to: "axb a.b"), "axb $1")
     }
 
     func testLineBufferHandlesSplitChunks() {

@@ -135,23 +135,109 @@ public struct SessionStore: Sendable {
 }
 
 /// Appends one note per line and syncs it, so a crash can't lose a note already validated.
-public final class NotesFile {
-    private let handle: FileHandle
+/// A note as notes.jsonl stores it: see verbalog/notes.py for the journal's rules.
+public struct JournalNote: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var t: Double
+    public var text: String
+    /// "@Jim" given on a live sentence: the voice on this track.
+    public var track: String?
 
-    public init(url: URL) throws {
+    public init(id: String = UUID().uuidString, t: Double, text: String, track: String? = nil) {
+        self.id = id
+        self.t = t
+        self.text = text
+        self.track = track
+    }
+}
+
+/// notes.jsonl, only ever appended to, so a crash mid-meeting loses at most the line being written.
+/// Edits and deletions are new lines that replace or cancel an earlier one with the same id.
+public struct NotesFile: Sendable {
+    public let url: URL
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    /// The notes as they stand after every edit, in time order.
+    public func load() -> [JournalNote] {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        var order: [String] = []
+        var notes: [String: JournalNote] = [:]
+        // Same numbering as verbalog/notes.py, for notes written before they had an id.
+        for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+            let key = (row["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "line-\(number)"
+            if row["deleted"] as? Bool == true {
+                notes[key] = nil
+                order.removeAll { $0 == key }
+            } else if let t = (row["t"] as? NSNumber)?.doubleValue {
+                if notes[key] == nil { order.append(key) }
+                notes[key] = JournalNote(id: key, t: t, text: row["text"] as? String ?? "", track: row["track"] as? String)
+            }
+        }
+        return order.compactMap { notes[$0] }.enumerated()
+            .sorted { ($0.element.t, $0.offset) < ($1.element.t, $1.offset) }
+            .map(\.element)
+    }
+
+    /// Adds a note, or replaces the one with the same id.
+    public func save(_ note: JournalNote, epochMs: Int64? = nil) throws {
+        var row: [String: Any] = ["id": note.id, "t": (note.t * 1000).rounded() / 1000, "text": note.text]
+        if let track = note.track { row["track"] = track }
+        if let epochMs { row["epoch_ms"] = epochMs }
+        try append(row)
+    }
+
+    public func delete(id: String) throws {
+        try append(["id": id, "deleted": true])
+    }
+
+    private func append(_ row: [String: Any]) throws {
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
-        handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
         try handle.seekToEnd()
+        try handle.write(contentsOf: try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) + Data("\n".utf8))
+        try handle.synchronize()
+    }
+}
+
+/// "Heard X, write Y", made on a live transcript: verbalog/corrections.py applies it to the final text.
+public struct WordFix: Codable, Hashable, Sendable {
+    public var heard: String
+    public var write: String
+
+    public init(heard: String, write: String) {
+        self.heard = heard
+        self.write = write
     }
 
-    deinit { try? handle.close() }
+    /// Whole words, ignoring case, as in verbalog/corrections.py.
+    public static func apply(_ fixes: [WordFix], to text: String) -> String {
+        var result = text
+        for fix in fixes {
+            let words = fix.heard.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
+            guard !words.isEmpty,
+                  let regex = try? NSRegularExpression(pattern: "(?<!\\w)" + words.joined(separator: "\\s+") + "(?!\\w)", options: [.caseInsensitive])
+            else { continue }
+            result = regex.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result),
+                                                    withTemplate: NSRegularExpression.escapedTemplate(for: fix.write))
+        }
+        return result
+    }
+}
 
-    public func append(t: Double, text: String, epochMs: Int64) throws {
-        let line = try JSONSerialization.data(withJSONObject: ["t": (t * 1000).rounded() / 1000, "text": text, "epoch_ms": epochMs])
-        try handle.write(contentsOf: line + Data("\n".utf8))
-        try handle.synchronize()
+extension SessionStore {
+    public func notesFile(id: String) -> NotesFile {
+        NotesFile(url: directory(id).appendingPathComponent("notes.jsonl"))
+    }
+
+    public func setWordFixes(id: String, _ fixes: [WordFix]) throws {
+        try update(id: id, ["corrections": fixes.map { ["heard": $0.heard, "write": $0.write] }])
     }
 }
 

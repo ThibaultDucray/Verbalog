@@ -247,6 +247,19 @@ Hover over a light for the details. When the meeting ends, the full window comes
 
 This is a rough preview of what's being said, from the smaller Whisper model. It has no speaker names, and it doesn't use your glossary. It's replaced by the final transcript after the meeting, so don't worry about its mistakes.
 
+Right-click a sentence to work on it:
+
+| Item | Effect |
+|---|---|
+| **Add Note Here…** | A note at the time of that sentence |
+| **Move Last Note Here** | Moves the note you just typed to that sentence, when you reacted late |
+| **Who's Speaking…** | Names the voice of that sentence, like `@Jim` typed at the right moment, but tied to the sentence's track (mic or system audio) |
+| **Fix a Word…** | Click the misheard word (or the first and last of several) and type what should be written |
+
+You can also drag a note from the notes column onto a sentence to move it there. Notes show under the sentence they belong to, and names before it.
+
+A word fix applies to the whole meeting. The final transcript is transcribed again from the audio, so the fix can't simply be copied: the right word is suggested to the transcription for this meeting, then replaced wherever the misheard one remains, as whole words and ignoring case. Fixes are listed under the notes, where **×** removes one. For a word that's wrong in every meeting, add it to your glossary instead.
+
 You can turn it off in Settings. It's also skipped if its model isn't downloaded. Neither affects the final transcript.
 
 ### Taking notes
@@ -290,6 +303,8 @@ Each hint names that voice **for the whole meeting**, including what they said b
 - Typos and first names are matched against your expected participants, so `@jmi` finds Jim.
 - If you've listed participants, a phrase like "the client speaking" with an unknown name stays an ordinary note.
 - On a video call, your own mic is already you, so hints only apply to the other voices.
+
+Notes can be changed during the meeting: double-click one, or right-click it, to edit, move or delete it.
 
 ### Commands
 
@@ -346,6 +361,8 @@ To process several recorded meetings in one go, for example at the end of the da
 **Cancel** stops processing and keeps the audio. The meeting then shows **Start Processing**, which you can use whenever you like. The same screen appears after a failure, or after a recording recovered from a crash.
 
 Until it's processed, a meeting's title, type, languages, counts and names can still be changed: click **Edit Details…** under the title. Processing uses these values, so fix a wrong count or a missing language before starting it.
+
+Its page also shows the provisional transcript and your notes, which work as during the meeting: add, edit, move or delete notes, say who's speaking in a sentence, and fix words. Processing uses all of it.
 
 ### Naming speakers
 

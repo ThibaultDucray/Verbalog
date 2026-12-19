@@ -406,7 +406,7 @@ def test_meeting_participants_and_languages_are_given_to_the_default_transcriber
     session.set(languages=["es"])
     seen = {}
 
-    def default(cfg, participants=(), languages=()):
+    def default(cfg, participants=(), languages=(), meeting_terms=()):
         seen["participants"], seen["languages"] = participants, languages
         return transcriber_for(mic, system, [make_seg("Bonjour", 0.2, 2.8)], [])
 
@@ -635,3 +635,56 @@ def test_old_keep_audio_switch_becomes_manual(isolated_home):
     (isolated_home / "config.toml").write_text('[general]\nkeep_audio = false\n', encoding="utf-8")
     assert config.load()["general"]["delete_audio"] == "transcription"
     assert "keep_audio" not in config.load()["general"]
+
+
+def test_notes_journal_replays_edits_and_deletions(tmp_path):
+    from verbalog.notes import load_notes
+
+    path = tmp_path / "notes.jsonl"
+    rows = [
+        {"t": 1.0, "text": "old style, no id"},
+        {"id": "a", "t": 2.0, "text": "! first draft"},
+        {"id": "b", "t": 3.0, "text": "gone soon"},
+        {"id": "a", "t": 2.5, "text": "# rewritten"},
+        {"id": "b", "deleted": True},
+        {"id": "c", "t": 4.0, "text": "@Marc", "track": "system"},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    notes = load_notes(path, [], ["Marc"])
+    assert [(n.t, n.type, n.text) for n in notes[:2]] == [(1.0, "note", "old style, no id"), (2.5, "decision", "rewritten")]
+    assert notes[2].type == "speaker" and notes[2].speaker == "Marc" and notes[2].track == "system"
+    assert len(notes) == 3
+
+    from verbalog.notes import compact
+
+    compact(path)
+    text = path.read_text(encoding="utf-8")
+    assert "first draft" not in text and "gone soon" not in text
+    assert [(n.t, n.text) for n in load_notes(path, [], ["Marc"])] == [(n.t, n.text) for n in notes]
+    assert '"id": "line-0"' in text  # keeps the key the app edits it by
+
+
+def test_name_given_on_a_live_sentence_picks_that_track():
+    from verbalog import naming
+    from verbalog.notes import Note
+
+    turns = [
+        {"start": 0.0, "end": 5.0, "label": "MOI", "track": "mic", "text": "a"},
+        {"start": 0.0, "end": 5.0, "label": "DISTANT_1", "track": "system", "text": "b"},
+    ]
+    hints, conflicts = naming.resolve_hints([Note(2.0, "speaker", speaker="Karim", track="system")], turns, 5, set(), lambda *_: 0.0)
+    assert hints == {"DISTANT_1": "Karim"} and conflicts == []
+
+
+def test_word_fixes_reach_the_prompt_and_the_final_text():
+    from verbalog import corrections
+
+    session, mic, system = visio_session()
+    session.set(corrections=[{"heard": "MDM", "write": "Intune"}, {"heard": "tout à", "write": "tout à fait"}, {"heard": "", "write": "x"}])
+    assert corrections.terms(corrections.load(Session.load(session.id))) == ["Intune", "tout à fait"]
+    run_visio(Session.load(session.id), mic, system)
+    texts = [turn["text"] for turn in session.load_transcript()["turns"]]
+    assert "Right the rollout depends on Intune" in texts
+    assert "Oui tout à fait fait" in texts  # whole phrase replaced, as asked
+    turn = next(t for t in session.load_transcript()["turns"] if "Intune" in t["text"])
+    assert turn["words"][0]["start"] == pytest.approx(4.2)  # untouched words keep their timing

@@ -13,12 +13,13 @@ from typing import Any, Sequence
 import numpy as np
 
 from . import audio as au
-from . import cleanup, config, dedup, edit, enroll, export, merge, naming, pseudonymize
+from . import cleanup, config, corrections, dedup, edit, enroll, export, merge, naming, pseudonymize
 from .diarize import Diarizer, PyannoteDiarizer, relabel
 from .events import Emit, null_emit
 from .i18n import language, t
 from .keychain import get_secret
 from .model_types import Diarization, SpeakerTurn
+from . import notes as notes_journal
 from .notes import load_notes
 from .session import Session
 from .transcribe import MlxTranscriber, Transcriber, regions_from_turns, regions_from_vad
@@ -76,11 +77,14 @@ def _diarize(diarizer: Diarizer, audio: np.ndarray, count: int | None, prefix: s
         return None
 
 
-def default_transcriber(cfg: dict[str, Any], participants: Sequence[str] = (), languages: Sequence[str] = ()) -> Transcriber:
+def default_transcriber(
+    cfg: dict[str, Any], participants: Sequence[str] = (), languages: Sequence[str] = (), meeting_terms: Sequence[str] = (),
+) -> Transcriber:
     # Sensitive terms stay on this machine at this stage. Whisper spelling them right
     # is what lets the pseudonymizer recognize them later.
     sensitive = [term for _, term in pseudonymize.load_sensitive(config.expand(cfg["privacy"]["sensitive_file"]))]
-    terms = [*participants, *config.read_glossary(cfg), *sensitive]  # first in, last to be cut
+    # First in, last to be cut: this meeting's own fixes matter most.
+    terms = [*meeting_terms, *participants, *config.read_glossary(cfg), *sensitive]
     return MlxTranscriber(cfg["transcription"]["model"], list(dict.fromkeys(terms)), languages or cfg["transcription"]["languages"])
 
 
@@ -96,7 +100,10 @@ def process(session: Session, emit: Emit = null_emit, transcriber: Transcriber |
     session.set(status="processing", error=None)
     edit.clear_undo(session)  # snapshots of an earlier transcript must not overwrite the new one
     try:
-        transcriber = transcriber or default_transcriber(cfg, session.data.get("participants") or [], session.data.get("languages") or [])
+        transcriber = transcriber or default_transcriber(
+            cfg, session.data.get("participants") or [], session.data.get("languages") or [],
+            corrections.terms(corrections.load(session)),
+        )
         doc = _process(session, cfg, emit, transcriber, diarizer or default_diarizer(cfg))
     except Exception as exc:
         session.set(status="failed", error=str(exc))
@@ -201,9 +208,11 @@ def _process(session: Session, cfg: dict[str, Any], emit: Emit, transcriber: Tra
 
     stages.run("merge")
     turns = merge.merge_tracks(*tracks)
+    corrections.apply(turns, corrections.load(session))  # the word fixes made on the live transcript
 
     expected = session.data.get("participants") or []
     speaker_cfg = cfg["speakers"]
+    notes_journal.compact(session.notes_path)  # edited and deleted notes leave no trace once processed
     notes = load_notes(session.notes_path, speaker_cfg["naming_patterns"], expected)
 
     def track_energy(track: str, at: float) -> float:

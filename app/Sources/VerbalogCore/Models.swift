@@ -93,6 +93,8 @@ public struct SessionMeta: Codable, Identifiable, Hashable, Sendable {
     public var tags: [String]?
     /// Exported with placeholders for unnamed speakers: the naming screen hasn't been confirmed.
     public var names_pending: Bool?
+    /// Word fixes made on the live transcript, applied when processing.
+    public var corrections: [WordFix]?
 
     public var createdDate: Date? {
         ISO8601DateFormatter.withTimeZone.date(from: created_at)

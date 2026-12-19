@@ -49,11 +49,13 @@ def resolve_hints(
     for note in notes:
         if note.type != "speaker" or not note.speaker:
             continue
+        # Given on a live sentence: that sentence's track says whose voice it is.
+        pool = [turn for turn in candidates if turn["track"] == note.track] if note.track else candidates
         if note.announce:
-            upcoming = [turn for turn in candidates if turn["start"] > note.t]
+            upcoming = [turn for turn in pool if turn["start"] > note.t]
             chosen = min(upcoming, key=lambda turn: turn["start"]) if upcoming else None
         else:
-            active = _active_at(candidates, note.t, lookback)
+            active = _active_at(pool, note.t, lookback)
             chosen = active[0] if active else None
             if len(active) > 1 and track_energy:
                 # Voices on both tracks: the louder one wins, unless too close to call.

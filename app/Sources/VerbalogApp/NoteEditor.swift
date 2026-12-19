@@ -7,10 +7,14 @@ import VerbalogCore
 /// A note being added or changed: its text with the meeting's prefixes, and its time.
 struct NoteDraft: Identifiable {
     let id = UUID()
-    /// nil when adding.
+    /// The finished meeting's note being changed.
     var original: TranscriptNote?
     var text: String
     var time: Double
+    /// The notes.jsonl note being changed, before processing.
+    var localID: String?
+
+    var isEditing: Bool { original != nil || localID != nil }
 
     static func adding(at time: Double) -> NoteDraft {
         NoteDraft(original: nil, text: "", time: time)
@@ -56,6 +60,7 @@ struct NoteEditorSheet: View {
     @State var draft: NoteDraft
     /// Where the note can't go past: the meeting's duration.
     let duration: Double
+    var includesNaming = false
     let onSave: (NoteDraft) -> Void
     let onDelete: ((NoteDraft) -> Void)?
 
@@ -68,12 +73,12 @@ struct NoteEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(draft.original == nil ? "Add Note" : "Edit Note").font(.title3.weight(.semibold))
+            Text(draft.isEditing ? "Edit Note" : "Add Note").font(.title3.weight(.semibold))
             TextField("Note", text: $draft.text, prompt: Text("Leave empty for a bookmark"), axis: .vertical)
                 .lineLimit(2...6)
                 .textFieldStyle(.roundedBorder)
                 .focused($textFocused)
-            NoteSyntaxLegend(compact: true)
+            NoteSyntaxLegend(compact: true, includesNaming: includesNaming)
             HStack {
                 Text("Time")
                 TextField("Time", text: $timeText, prompt: Text("00:00:00"))
@@ -85,7 +90,7 @@ struct NoteEditorSheet: View {
                 }
             }
             HStack {
-                if let onDelete, draft.original != nil {
+                if let onDelete, draft.isEditing {
                     Button("Delete Note", role: .destructive) {
                         onDelete(draft)
                         dismiss()

@@ -1,7 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Thibault Ducray
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Parse notes.jsonl: typed prefixes, live speaker naming hints, name matching."""
+"""Parse notes.jsonl: typed prefixes, live speaker naming hints, name matching.
+
+The file is a journal, appended to even during the meeting so a crash loses nothing. A row
+may carry an "id": a later row with the same id replaces the note, or removes it with
+"deleted": true. A "track" pins a naming hint to the voice on that track, when the hint was
+given on a sentence of the live transcript rather than typed at the right moment."""
 
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ class Note:
     text: str = ""
     speaker: str | None = None  # naming hints only
     announce: bool = False  # "@Jim+": the next person to speak
+    track: str | None = None  # naming hints given on a live sentence: "mic" or "system"
 
 
 def _fold(name: str) -> str:
@@ -86,11 +92,9 @@ def parse_note(t: float, raw: str, patterns: list[str], expected: list[str]) -> 
     return Note(t, "note", text)
 
 
-def load_notes(path: Path, patterns: list[str], expected: list[str]) -> list[Note]:
-    if not path.exists():
-        return []
-    notes = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+def _current_rows(path: Path) -> list[dict]:
+    rows: dict[str, dict] = {}  # insertion order: an edited note keeps its place among equal times
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
         line = line.strip()
         if not line:
             continue
@@ -98,5 +102,32 @@ def load_notes(path: Path, patterns: list[str], expected: list[str]) -> list[Not
             row = json.loads(line)
         except json.JSONDecodeError:
             continue  # a line cut by a crash; the others are intact
-        notes.append(parse_note(float(row["t"]), row.get("text", ""), patterns, expected))
+        key = str(row.get("id") or f"line-{number}")
+        if row.get("deleted"):
+            rows.pop(key, None)
+        elif "t" in row:
+            rows[key] = {**row, "id": key}
+    return list(rows.values())
+
+
+def compact(path: Path) -> None:
+    """Drops the earlier versions of edited and deleted notes, private ones included."""
+    if not path.exists():
+        return
+    rows = _current_rows(path)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
+def load_notes(path: Path, patterns: list[str], expected: list[str]) -> list[Note]:
+    if not path.exists():
+        return []
+    notes = []
+    for row in _current_rows(path):
+        note = parse_note(float(row["t"]), row.get("text", ""), patterns, expected)
+        if note.type == "speaker" and row.get("track") in ("mic", "system"):
+            note.track = row["track"]
+        notes.append(note)
     return sorted(notes, key=lambda n: n.t)

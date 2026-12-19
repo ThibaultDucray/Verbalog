@@ -2,26 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
+import Combine
 import Foundation
 import VerbalogCaptureKit
 import VerbalogCore
-
-struct LocalNote: Identifiable, Hashable {
-    let id = UUID()
-    let t: Double
-    let text: String
-    let kind: NoteKind
-
-    /// What to show: the text without its type prefix.
-    var body: String {
-        switch kind {
-        case .action, .decision, .question, .private:
-            String(text.dropFirst()).trimmingCharacters(in: .whitespaces)
-        default:
-            text
-        }
-    }
-}
 
 struct MeetingForm: Equatable, Codable {
     var title = ""
@@ -70,7 +54,10 @@ final class RecordingController: ObservableObject {
     @Published var editingDetails = false
     @Published private(set) var levels = AudioLevels()
     @Published private(set) var elapsed: Double = 0
-    @Published private(set) var notes: [LocalNote] = []
+    /// The meeting's notes and word fixes, shared with its page once it's recorded.
+    @Published private(set) var meetingNotes: MeetingNotes?
+    private var notesObserver: AnyCancellable?
+    var notes: [LocalNote] { meetingNotes?.notes ?? [] }
     @Published private(set) var live: [LiveSegment] = []
     @Published private(set) var warnings: [String] = []
     @Published private(set) var liveStatus: String?
@@ -100,7 +87,6 @@ final class RecordingController: ObservableObject {
 
     private var draftAnchor: Double?
     private var capture: CaptureSession?
-    private var notesFile: NotesFile?
     private var clock: Task<Void, Never>?
     private var liveTask: Task<Void, Never>?
     private var startedEpochMs: Int64 = 0
@@ -150,7 +136,6 @@ final class RecordingController: ObservableObject {
                 warnings = []
             }
             try model.store.update(id: meta.id, ["started_epoch_ms": started.epochMs, "warnings": warnings])
-            notesFile = try NotesFile(url: directory.appendingPathComponent("notes.jsonl"))
         } catch {
             await session.stop()
             try? FileManager.default.removeItem(at: directory)
@@ -161,7 +146,13 @@ final class RecordingController: ObservableObject {
         capturesSystem = form.mode.capturesSystem
         sessionID = meta.id
         title = meta.title
-        notes = []
+        let notes = MeetingNotes(
+            sessionID: meta.id, store: model.store,
+            patterns: model.configValue("speakers", "naming_patterns", default: [])
+        ) { [weak self] message in self?.warnings.append(message) }
+        meetingNotes = notes
+        // Views that only watch the recorder, like the compact window, see new notes too.
+        notesObserver = notes.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         live = []
         draft = ""
         liveStatus = nil
@@ -255,19 +246,13 @@ final class RecordingController: ObservableObject {
     }
 
     private func addNote(_ text: String, at anchor: Double?) {
-        guard let capture, let notesFile, let model else { return }
+        guard let capture, let meetingNotes, let model else { return }
         let useFirstKeystroke = model.configValue("notes", "anchor", default: "first_keystroke") == "first_keystroke"
         let t = (useFirstKeystroke ? anchor : nil) ?? capture.elapsed
         let epoch = startedEpochMs + Int64(t * 1000)
-        do {
-            try notesFile.append(t: t, text: text, epochMs: epoch)
-        } catch {
-            warnings.append(L("Note not saved: \(error.localizedDescription)"))
+        if !meetingNotes.add(text, at: t, epochMs: epoch) {
             draft = text  // don't lose what was typed
-            return
         }
-        let patterns: [String] = model.configValue("speakers", "naming_patterns", default: [])
-        notes.append(LocalNote(t: t, text: text, kind: NoteKind.classify(text, namingPatterns: patterns)))
     }
 
     private func runCommand(_ text: String) {
@@ -384,7 +369,8 @@ final class RecordingController: ObservableObject {
         setMicMuted(false)
         self.capture = nil
         capturesSystem = false
-        notesFile = nil
+        notesObserver = nil
+        meetingNotes = nil
         try? model?.store.update(id: id, ["status": SessionStatus.recorded.rawValue, "duration": elapsed, "warnings": warnings])
         sessionID = nil
         phase = .idle
