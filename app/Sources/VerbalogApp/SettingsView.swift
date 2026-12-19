@@ -123,6 +123,8 @@ private struct LLMSettings: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("customLLMName") private var customName = ""
     @AppStorage("customLLMURL") private var customURL = ""
+    @AppStorage(AskSettings.destinationKey) private var askDestination = "Claude"
+    @AppStorage(AskSettings.opensBrowserKey) private var askOpensBrowser = true
     @State private var apiKey = ""
     @State private var prompt = ""
 
@@ -133,7 +135,17 @@ private struct LLMSettings: View {
             Section("Your LLM") {
                 TextField("Name", text: $customName, prompt: Text("My LLM"))
                 TextField("Address", text: $customURL, prompt: Text("https://…"))
-                Text("Added to the “Copy and open” buttons in the send window, next to Claude, ChatGPT, Gemini and Mistral.")
+                Text("Added next to Claude, ChatGPT, Gemini and Mistral: in the send window, and for questions during a meeting.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Questions During a Meeting") {
+                Toggle("Open the website in your browser", isOn: $askOpensBrowser)
+                Picker("Website", selection: $askDestination) {
+                    ForEach(LLMDestination.all(customName: customName, customURL: customURL)) { Text($0.name).tag($0.name) }
+                }
+                .disabled(!askOpensBrowser)
+                Text("A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn this off to paste it into a chat you already have open, in the Claude app for example. With an API key, Claude answers in Verbalog instead.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

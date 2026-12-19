@@ -28,14 +28,29 @@ struct LLMDestination: Identifiable, Hashable {
     }
 }
 
+/// How a question leaves Verbalog without an API key: copied, then the website opened in the
+/// default browser, or only copied, for a chat already open (in the Claude app, say).
+enum AskSettings {
+    static let destinationKey = "askDestination"
+    static let opensBrowserKey = "askOpensBrowser"
+
+    static var opensBrowser: Bool { UserDefaults.standard.object(forKey: opensBrowserKey) as? Bool ?? true }
+
+    static var destination: LLMDestination {
+        let defaults = UserDefaults.standard
+        let sites = LLMDestination.all(customName: defaults.string(forKey: "customLLMName") ?? "", customURL: defaults.string(forKey: "customLLMURL") ?? "")
+        return sites.first { $0.name == defaults.string(forKey: destinationKey) } ?? sites[0]
+    }
+}
+
 /// A question asked about a meeting: sent to a website for the user to paste, or, with an API
 /// key, answered by Claude right here.
 struct MeetingQuestion: Identifiable {
     enum State: Equatable {
         case running, done, stopped
         case failed(String)
-        /// Copied with the meeting and opened in that website.
-        case copied(String)
+        /// Copied with the meeting, and opened in that website if one is named.
+        case copied(String?)
     }
 
     let id = UUID()
@@ -57,10 +72,12 @@ final class QuestionBook: ObservableObject {
 
     func isRunning(_ sessionID: String) -> Bool { tasks[sessionID] != nil }
 
-    /// Copies the question with the meeting so far, masked as configured, then opens the website.
-    func send(_ question: String, sessionID: String, to destination: LLMDestination, model: AppModel) {
+    /// Copies the question with the meeting so far, masked as configured, then opens the
+    /// website if there is one: nil only copies.
+    func send(_ question: String, sessionID: String, to destination: LLMDestination?, model: AppModel) {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isRunning(sessionID), let url = URL(string: destination.url) else { return }
+        guard !question.isEmpty, !isRunning(sessionID) else { return }
+        let url = destination.flatMap { URL(string: $0.url) }
         let item = MeetingQuestion(question: question)
         bySession[sessionID, default: []].append(item)
         let itemID = item.id
@@ -71,14 +88,14 @@ final class QuestionBook: ObservableObject {
                 let result = try await backend.run(["ask", sessionID, "--prepare"], stdin: request)
                 guard let payload = result["payload"] as? String else { throw CancellationError() }
                 model.copyToClipboard(payload)
-                NSWorkspace.shared.open(url)
+                if let url { NSWorkspace.shared.open(url) }
                 let aliases = (result["aliases"] as? [[String: Any]] ?? []).compactMap { entry -> (String, String)? in
                     guard let alias = entry["alias"] as? String, let name = entry["name"] as? String else { return nil }
                     return (alias, name)
                 }
                 update(sessionID, itemID) {
                     $0.aliases = aliases
-                    $0.state = .copied(destination.name)
+                    $0.state = .copied(url == nil ? nil : destination?.name)
                 }
             } catch is CancellationError {
                 update(sessionID, itemID) { $0.state = .stopped }
@@ -146,7 +163,8 @@ struct AskPanel: View {
     @ObservedObject var book: QuestionBook
     let sessionID: String
     @State private var draft = ""
-    @AppStorage("askDestination") private var destinationName = "Claude"
+    @AppStorage(AskSettings.destinationKey) private var destinationName = "Claude"
+    @AppStorage(AskSettings.opensBrowserKey) private var opensBrowser = true
     @AppStorage("customLLMName") private var customName = ""
     @AppStorage("customLLMURL") private var customURL = ""
 
@@ -167,7 +185,7 @@ struct AskPanel: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").foregroundStyle(.secondary).frame(width: 18)
-                TextField(hasKey ? "Ask about this meeting…" : "Ask \(destination.name) about this meeting…", text: $draft)
+                TextField(hasKey || !opensBrowser ? "Ask about this meeting…" : "Ask \(destination.name) about this meeting…", text: $draft)
                     .textFieldStyle(.plain)
                     .onSubmit(submit)
                     .disabled(running)
@@ -183,9 +201,11 @@ struct AskPanel: View {
                         Button("Ask in \(destination.name) Instead") { submit(viaWebsite: true) }
                             .disabled(!hasDraft)
                     }
+                    Toggle("Open in Browser", isOn: $opensBrowser)
                     Picker("Website", selection: $destinationName) {
                         ForEach(destinations) { Text($0.name).tag($0.name) }
                     }
+                    .disabled(!opensBrowser)
                     Divider()
                     Button("Clear Questions") { book.clear(sessionID) }
                         .disabled(items.isEmpty)
@@ -216,6 +236,9 @@ struct AskPanel: View {
         let names = masked ? L("Names are masked.") : L("Names are sent as they are.")
         if hasKey {
             return L("Claude answers here from the transcript so far and your notes, private ones excepted, through your API key. \(names) Answers aren't saved.")
+        }
+        if !opensBrowser {
+            return L("Return copies your question with the transcript so far and your notes, private ones excepted: paste it into your chat with ⌘V. \(names)")
         }
         return L("Return copies your question with the transcript so far and your notes, private ones excepted, and opens \(destination.name): paste with ⌘V. \(names)")
     }
@@ -248,7 +271,7 @@ struct AskPanel: View {
         guard !question.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         draft = ""
         if viaWebsite {
-            book.send(question, sessionID: sessionID, to: destination, model: model)
+            book.send(question, sessionID: sessionID, to: opensBrowser ? destination : nil, model: model)
         } else {
             book.ask(question, sessionID: sessionID, model: model)
         }
@@ -270,9 +293,15 @@ private struct QuestionRow: View {
             }
             switch item.state {
             case .copied(let site):
-                Label("Copied, and \(site) opened: paste with ⌘V.", systemImage: "doc.on.clipboard")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Group {
+                    if let site {
+                        Label("Copied, and \(site) opened: paste with ⌘V.", systemImage: "doc.on.clipboard")
+                    } else {
+                        Label("Copied: paste it into your chat with ⌘V.", systemImage: "doc.on.clipboard")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
                 if !item.aliases.isEmpty {
                     aliasTable
                 }

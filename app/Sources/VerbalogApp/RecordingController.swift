@@ -280,10 +280,7 @@ final class RecordingController: ObservableObject {
                 if model.hasSecret(.anthropicKey) {
                     model.questions.ask(argument, sessionID: sessionID, model: model)
                 } else {
-                    let defaults = UserDefaults.standard
-                    let sites = LLMDestination.all(customName: defaults.string(forKey: "customLLMName") ?? "", customURL: defaults.string(forKey: "customLLMURL") ?? "")
-                    let site = sites.first { $0.name == defaults.string(forKey: "askDestination") } ?? sites[0]
-                    model.questions.send(argument, sessionID: sessionID, to: site, model: model)
+                    model.questions.send(argument, sessionID: sessionID, to: AskSettings.opensBrowser ? AskSettings.destination : nil, model: model)
                 }
             }
         default:

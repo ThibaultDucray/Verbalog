@@ -266,7 +266,9 @@ You can turn it off in Settings. It's also skipped if its model isn't downloaded
 
 Under the live column, type a question and press Return, for example *What did they say about the budget?* or *Which actions have been agreed so far?*. You can also type `/ask` and your question in the note field.
 
-Verbalog copies your question together with the meeting so far, and opens Claude in your browser. Paste with **⌘V** and send: the answer comes from your own Claude account, at no extra cost if you have a plan. Choose another website (ChatGPT, Gemini, Mistral or your own, set up in the summary window) under the **…** menu.
+Verbalog copies your question together with the meeting so far, and opens Claude in your browser. Paste with **⌘V** and send: the answer comes from your own Claude account, at no extra cost if you have a plan. Choose another website (ChatGPT, Gemini, Mistral or your own, set up in Settings › LLM) under the **…** menu.
+
+To keep asking in a chat you already have open, in the Claude app for example, turn off **Open in Browser** in the **…** menu, or **Open the website in your browser** in Settings › LLM. Return then only copies: paste it into that chat.
 
 - **What's copied:** the meeting title, the expected participants, the live transcript so far with your word fixes, and your notes, **never your private notes** (`~`). Nothing leaves the Mac until you paste it.
 - **Names are masked** if **Pseudonymize by default** is on in Settings › Privacy. The answer then says `PERSONNE_1` instead of a name: the table under your question says who is who. That table stays on your Mac.
@@ -621,7 +623,8 @@ Open with ⌘,.
 
 | Setting | Effect |
 |---|---|
-| **Your LLM** | A name and address, added to the **Copy and open** buttons |
+| **Your LLM** | A name and address, added next to Claude, ChatGPT, Gemini and Mistral in the send window and for questions |
+| **Questions During a Meeting** | Whether a question opens the website in your browser after copying it, and which website. Off: it's only copied, for a chat you already have open |
 | **Summary Prompt** | The instructions sent with the transcript. **Save** applies, **Reset** restores |
 | **Output language** | French (default), English, German, Dutch, Spanish, Italian or Portuguese |
 | **API key**, **Model** | For direct summaries. The key is kept in your Keychain |

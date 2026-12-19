@@ -11,7 +11,7 @@
 "A meeting is being recorded" = "Une réunion est en cours d'enregistrement";
 "API key" = "Clé API";
 "Add an API key in Settings (LLM tab) to enable this." = "Ajoutez une clé API dans les réglages (onglet LLM) pour activer cette option.";
-"Added to the “Copy and open” buttons in the send window, next to Claude, ChatGPT, Gemini and Mistral." = "S'ajoute aux boutons « Copier et ouvrir » de la fenêtre d'envoi, à côté de Claude, ChatGPT, Gemini et Mistral.";
+"Added next to Claude, ChatGPT, Gemini and Mistral: in the send window, and for questions during a meeting." = "S'ajoute à côté de Claude, ChatGPT, Gemini et Mistral : dans la fenêtre d'envoi, et pour les questions pendant une réunion.";
 "Address" = "Adresse";
 "All Mac audio" = "Tout le son du Mac";
 "At first keystroke" = "À la première frappe";
@@ -510,3 +510,9 @@
 "Stopped." = "Arrêté.";
 "Copy Answer" = "Copier la réponse";
 "ask a question about the meeting so far: opens Claude to paste it, or answers here with an API key" = "poser une question sur la réunion jusqu'ici : ouvre Claude pour la coller, ou répond ici avec une clé API";
+"Open in Browser" = "Ouvrir dans le navigateur";
+"Return copies your question with the transcript so far and your notes, private ones excepted: paste it into your chat with ⌘V. %@" = "Entrée copie votre question avec la transcription jusqu'ici et vos notes, sauf les privées : collez-la dans votre conversation avec ⌘V. %@";
+"Copied: paste it into your chat with ⌘V." = "Copié : collez-le dans votre conversation avec ⌘V.";
+"Questions During a Meeting" = "Questions pendant une réunion";
+"Open the website in your browser" = "Ouvrir le site dans votre navigateur";
+"A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn this off to paste it into a chat you already have open, in the Claude app for example. With an API key, Claude answers in Verbalog instead." = "Une question, posée sous la transcription en direct ou avec /ask, est copiée avec la réunion jusqu'ici. Désactivez cette option pour la coller dans une conversation déjà ouverte, dans l'app Claude par exemple. Avec une clé API, Claude répond plutôt dans Verbalog.";
