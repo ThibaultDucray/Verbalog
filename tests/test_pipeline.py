@@ -15,7 +15,7 @@ import pytest
 
 from conftest import speech
 from verbalog import audio as au
-from verbalog import cleanup, cli, config, enroll, events, export, pipeline
+from verbalog import cleanup, cli, config, edit, enroll, events, export, pipeline
 from verbalog.model_types import Diarization, Segment, SpeakerTurn, Word
 from verbalog.session import Session
 
@@ -116,37 +116,58 @@ def test_naming_applies_to_the_whole_meeting_including_before_the_hint():
     session, mic, system = visio_session(participants=["Marc"])
     notes(session, [(11.0, "@marc")])  # said during the last turn, names that speaker everywhere
     result, _ = run_visio(session, mic, system)
-    assert result["status"] == "review"
+    assert result["status"] == "done"
     doc = session.load_transcript()
     assert doc["speakers"]["DISTANT_2"]["name"] == "Marc"
     assert doc["speakers"]["DISTANT_1"]["name"] is None
-    assert session.mic_path.exists()  # kept: the review screen can replay it
+    assert Session.load(session.id).data["names_pending"]
+    assert session.mic_path.exists()  # kept: the naming screen can replay it
 
 
-def test_review_then_finalize_with_names_and_merge():
+def test_processing_exports_at_once_and_names_come_later_with_a_merge():
     session, mic, system = visio_session()
-    run_visio(session, mic, system)
-    assert session.load_transcript()["needs_review"]
-    assert Session.load(session.id).data["status"] == "review"
+    result, _ = run_visio(session, mic, system)
+    assert result["status"] == "done" and not result["audio_deleted"]
+    md = Path(result["outputs"]["md"]).read_text(encoding="utf-8")
+    assert "Intervenant 1 :" in md and "Intervenant 2 :" in md
+    assert "  - Intervenant 1 (distant, non identifié)\n" in md
+    assert Session.load(session.id).data["names_pending"]
 
     samples = session.load_transcript()["speakers"]["DISTANT_1"]["samples"]
     assert samples and samples[0]["text"].startswith("Right")
 
-    result = pipeline.finalize(Session.load(session.id), names={"DISTANT_1": "Karim"}, merges=[["DISTANT_1", "DISTANT_2"]])
+    result = pipeline.review_names(Session.load(session.id), names={"DISTANT_1": "Karim", "DISTANT_2": ""}, merges=[["DISTANT_1", "DISTANT_2"]])
     md = Path(result["outputs"]["md"]).read_text(encoding="utf-8")
     assert "Karim : **" not in md
     assert md.count("Karim :") == 2
     assert "DISTANT_2" not in json.dumps(session.load_transcript()["speakers"])
-    assert result["audio_deleted"]
+    assert not Session.load(session.id).data["names_pending"]
+    assert result["audio_deleted"]  # "transcription done" waited for the names
 
 
-def test_finalize_without_names_leaves_anonymous_speakers():
+def test_names_can_be_changed_cleared_and_undone_after_export():
     session, mic, system = visio_session()
     run_visio(session, mic, system)
-    result = pipeline.finalize(Session.load(session.id))
+    pipeline.review_names(Session.load(session.id), names={"DISTANT_1": "Karim", "DISTANT_2": "Marc"})
+    result = pipeline.review_names(Session.load(session.id), names={"DISTANT_1": "Karim Benali", "DISTANT_2": ""})
     md = Path(result["outputs"]["md"]).read_text(encoding="utf-8")
-    assert "Intervenant 1 :" in md and "Intervenant 2 :" in md
-    assert "  - Intervenant 1 (distant, non identifié)\n" in md
+    assert "Karim Benali :" in md and "Marc :" not in md and "Intervenant 1 :" in md
+    speakers = session.load_transcript()["speakers"]
+    assert speakers["DISTANT_2"]["name"] is None and speakers["DISTANT_2"]["display"] == "Intervenant 1"
+
+    edit.apply(Session.load(session.id), {"op": "undo"})
+    assert session.load_transcript()["speakers"]["DISTANT_2"]["name"] == "Marc"
+
+
+def test_audio_waits_for_names_with_transcription_policy():
+    session, mic, system = visio_session()
+    run_visio(session, mic, system)
+    assert cleanup.purge_expired(config.load()) == []
+    assert session.mic_path.exists()
+    session = Session.load(session.id)
+    session.set(names_pending=False)
+    assert cleanup.purge_expired(config.load()) == [session.id]
+    assert not session.mic_path.exists()
 
 
 def _hybrid():
@@ -184,7 +205,7 @@ def test_hybrid_removes_echo_diarizes_cleaned_mic_and_labels_by_origin():
         return Diarization([SpeakerTurn(6.0, 8.0, "SPEAKER_07"), SpeakerTurn(9.0, 11.0, "SPEAKER_03")], {})
 
     result = pipeline.process(session, transcriber=transcriber, diarizer=fake)
-    assert result["status"] == "review"
+    assert result["status"] == "done"
     doc = session.load_transcript()
 
     texts = [t["text"] for t in doc["turns"]]
@@ -199,9 +220,9 @@ def test_hybrid_removes_echo_diarizes_cleaned_mic_and_labels_by_origin():
     assert mic_call[1] == 2
     assert au.rms_db(au.slice_seconds(mic_call[0], 0.5, 3.0)) < -100
 
-    # Echoes count as accounted for, so the audio can be deleted.
-    final = pipeline.finalize(Session.load(session.id))
-    assert final["coverage"] >= 0.9 and final["audio_deleted"]
+    # Echoes count as accounted for, so the audio can be deleted once the names are checked.
+    assert result["coverage"] >= 0.9 and not result["audio_deleted"]
+    assert pipeline.review_names(Session.load(session.id))["audio_deleted"]
 
 
 def test_presentiel_ignores_system_and_diarizes_mic():
@@ -217,7 +238,7 @@ def test_presentiel_ignores_system_and_diarizes_mic():
         seen.append(n)
         return Diarization([SpeakerTurn(0, 3, "A"), SpeakerTurn(4, 7, "B")], {})
 
-    assert pipeline.process(session, transcriber=transcriber, diarizer=fake)["status"] == "review"
+    assert pipeline.process(session, transcriber=transcriber, diarizer=fake)["status"] == "done"
     assert seen == [2]
     assert {t["track"] for t in session.load_transcript()["turns"]} == {"mic"}
 
@@ -267,7 +288,7 @@ def test_without_diarization_pipeline_still_produces_transcript_and_warns():
     session, mic, system = visio_session()
     transcriber = transcriber_for(mic, system, [make_seg("Bonjour", 0.2, 2.8)], [make_seg("Hello there", 4.2, 7.8, "en"), make_seg("Oui", 9.2, 11.8)])
     result = pipeline.process(session, transcriber=transcriber, diarizer=BrokenDiarizer())
-    assert result["status"] == "review"
+    assert result["status"] == "done"
     doc = session.load_transcript()
     assert "DISTANT_1" in doc["speakers"]
     assert any("Diarisation indisponible" in w for w in doc["warnings"])

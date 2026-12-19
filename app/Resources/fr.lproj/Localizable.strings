@@ -83,7 +83,6 @@
 "Just once: accept the model's licence, create a read token, save it here and download. No network calls after that." = "Une seule fois : acceptez la licence du modèle, créez un jeton de lecture, enregistrez-le ici et téléchargez. Plus aucun appel réseau ensuite.";
 "Keychain error (%d)" = "Erreur du Trousseau (%d)";
 "Language" = "Langue";
-"Leave empty to keep “Speaker”. The audio is deleted once you confirm this screen." = "Laissez vide pour garder « Intervenant ». L'audio est supprimé une fois cet écran validé.";
 "Let participants know they're being recorded." = "Informez les participants de l'enregistrement.";
 "Listen to 5 seconds" = "Écouter 5 secondes";
 "Live" = "En direct";
@@ -432,3 +431,17 @@
 "Collapse" = "Replier";
 "Expanded" = "Déplié";
 "Collapsed" = "Replié";
+"Saving names…" = "Enregistrement des noms…";
+"Paused: %@" = "En pause : %@";
+"Continue processing where it stopped" = "Reprendre le traitement là où il s'est arrêté";
+"Free the processor for now. Other meetings wait in the queue until you resume." = "Libère le processeur pour l'instant. Les autres réunions attendent dans la file jusqu'à la reprise.";
+"Name Speakers" = "Nommer les intervenants";
+"Names apply to the whole transcript, and you can come back here at any time. Leave a name empty to keep “Speaker”." = "Les noms s'appliquent à toute la transcription, et vous pouvez revenir ici à tout moment. Laissez un nom vide pour garder « Intervenant ».";
+"The audio is deleted once you confirm this screen." = "L'audio est supprimé dès que vous validez cet écran.";
+"Save Names" = "Enregistrer les noms";
+"Some speakers aren't named yet." = "Certains intervenants ne sont pas encore nommés.";
+"Some speakers aren't named yet" = "Certains intervenants ne sont pas encore nommés";
+"Name Speakers…" = "Nommer les intervenants…";
+"Name or rename every speaker, with what each one said" = "Nommer ou renommer chaque intervenant, avec ce que chacun a dit";
+"Process all waiting meetings (%lld)" = "Traiter toutes les réunions en attente (%lld)";
+"Process All Waiting Meetings" = "Traiter toutes les réunions en attente";

@@ -286,6 +286,17 @@ struct Sidebar: View {
         HStack(spacing: 8) {
             title
             Spacer()
+            let waiting = model.waitingMeetings.count
+            if waiting > 0 {
+                Button {
+                    model.processAll()
+                } label: {
+                    Image(systemName: "play.circle")
+                }
+                .buttonStyle(.borderless)
+                .help("Process all waiting meetings (\(waiting))")
+                .accessibilityLabel("Process All Waiting Meetings")
+            }
             Button {
                 folderPrompt = .create(moving: [])
             } label: {
@@ -490,7 +501,12 @@ struct SessionRow: View {
             case .review: Image(systemName: "person.crop.circle.badge.questionmark").foregroundStyle(.orange)
             case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
             case .recorded, .recording, .processing: Image(systemName: "hourglass").foregroundStyle(.orange)
-            case .done: EmptyView()
+            case .done:
+                if session.names_pending == true {
+                    Image(systemName: "person.crop.circle.badge.questionmark")
+                        .foregroundStyle(.secondary)
+                        .help("Some speakers aren't named yet")
+                }
             }
         }
     }

@@ -26,6 +26,8 @@ struct VerbalogApp: App {
                     .disabled(model.recorder.isActive)
                 Button("Import Recording…") { model.selection = .importRecording }
                     .keyboardShortcut("i")
+                Button("Process All Waiting Meetings") { model.processAll() }
+                    .disabled(model.waitingMeetings.isEmpty)
                 Divider()
                 RecordingDetailsCommand(recorder: model.recorder)
             }

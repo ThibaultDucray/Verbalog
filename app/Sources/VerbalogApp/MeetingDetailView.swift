@@ -33,6 +33,7 @@ struct MeetingDetailView: View {
     @StateObject private var player = SnippetPlayer()
     @State private var editingTags = false
     @State private var folderPrompt: FolderPrompt?
+    @State private var naming = false
 
     private struct NewSpeakerRequest {
         let turn: Turn
@@ -80,6 +81,11 @@ struct MeetingDetailView: View {
         .folderPrompt($folderPrompt, model: model)
         .onDisappear { player.stop() }
         .onChange(of: audioTracks) { player.stop() }
+        .sheet(isPresented: $naming, onDismiss: load) {
+            ReviewView(session: session, onClose: { naming = false })
+                .environmentObject(model)
+                .frame(minWidth: 640, idealWidth: 760, minHeight: 420, idealHeight: 560)
+        }
         .sheet(isPresented: $showTransfer, onDismiss: load) {
             TransferSheet(session: session)
                 .environmentObject(model)
@@ -236,6 +242,9 @@ struct MeetingDetailView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             organizer
+            if session.names_pending == true {
+                namesPendingBanner
+            }
             speakerChips
             WarningList(warnings: session.warnings ?? [])
         }
@@ -273,11 +282,37 @@ struct MeetingDetailView: View {
         .font(.callout)
     }
 
+    private func openNaming() {
+        player.stop()
+        naming = true
+    }
+
+    /// The transcript is already exported, with placeholders: naming is a choice, not a step.
+    private var namesPendingBanner: some View {
+        HStack(spacing: 10) {
+            Label("Some speakers aren't named yet.", systemImage: "person.crop.circle.badge.questionmark")
+            Spacer()
+            Button("Name Speakers…") { openNaming() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .font(.callout)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
     private var speakerChips: some View {
         let speakers = transcript?.speakers ?? [:]
         let labels = speakers.keys.sorted()
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                Button("Name Speakers…", systemImage: "person.2") { openNaming() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Name or rename every speaker, with what each one said")
+                    .disabled(speakers.isEmpty)
                 ForEach(labels, id: \.self) { label in
                     Button {
                         nameDraft = speakers[label]?.name ?? ""

@@ -28,11 +28,11 @@ All of this stays on your Mac. Folders under `~/.verbalog` are readable only by 
 
 | Data | Where | Kept until |
 |---|---|---|
-| Audio: your microphone (`mic.wav`) and the call's sound (`system.wav`) | `~/.verbalog/sessions/<meeting>/` | The transcript is validated, then deleted automatically when **Delete audio after** says: by default right away, or once the transcript is copied or sent, or after 2, 7 or 30 days. Kept until you click **Delete Audio** if you choose **Manually**, or if Verbalog warns that something may be missing |
+| Audio: your microphone (`mic.wav`) and the call's sound (`system.wav`) | `~/.verbalog/sessions/<meeting>/` | The transcript is validated, then deleted automatically when **Delete audio after** says: by default right away (or, if some speakers weren't named, once you first save **Name Speakers**), or once the transcript is copied or sent, or after 2, 7 or 30 days. Kept until you click **Delete Audio** if you choose **Manually**, or if Verbalog warns that something may be missing |
 | Meeting details: title, date, type, languages, expected participants' names, audio sources, folder and tags | Same folder, `session.json` | The meeting is deleted |
 | Your notes, including private `~` notes | Same folder, `notes.jsonl` | The meeting is deleted |
 | The provisional live transcript | Same folder, `live.jsonl` | The meeting is deleted |
-| The transcript, with word timings, speaker names, and a few short quotes per speaker for the review screen | Same folder, `transcript.json` | The meeting is deleted |
+| The transcript, with word timings, speaker names, and a few short quotes per speaker for the **Name Speakers** screen | Same folder, `transcript.json` | The meeting is deleted |
 | The pseudonym table (real name ↔ pseudonym) used when sending to an LLM | Same folder, `.mapping.json` | The meeting is deleted |
 | Undo history of your edits | Same folder, `undo/` | The meeting is deleted |
 | Exports: Markdown, JSON (which contains your private notes) and the summary | `~/Verbalog`, or the folder chosen in Settings | You delete them, or delete the meeting in Verbalog |

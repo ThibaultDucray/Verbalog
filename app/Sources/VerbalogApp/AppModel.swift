@@ -20,6 +20,10 @@ enum Selection: Hashable {
 final class JobProgress: ObservableObject {
     @Published var label: String
     @Published var fraction: Double
+    /// Stopped with SIGSTOP: frees the processor, keeps its memory, and holds up the queue.
+    @Published var paused = false
+    /// Known once the backend process has started: only then can the job be paused.
+    @Published var pid: Int32?
     var task: Task<Void, Never>?
 
     init(label: String, fraction: Double = 0) {
@@ -319,6 +323,38 @@ final class AppModel: ObservableObject {
         reloadSessions()
     }
 
+    /// Recorded meetings that were never transcribed, oldest first, except the one recording now.
+    var waitingMeetings: [SessionMeta] {
+        sessions
+            .filter { $0.status == .recorded && jobs[$0.id] == nil && recorder.sessionID != $0.id }
+            .sorted { $0.created_at < $1.created_at }
+    }
+
+    func processAll() {
+        for meeting in waitingMeetings { process(meeting.id) }
+    }
+
+    func pauseJob(_ id: String) {
+        guard let job = jobs[id], let pid = job.pid, !job.paused, kill(pid, SIGSTOP) == 0 else { return }
+        job.paused = true
+    }
+
+    func resumeJob(_ id: String) {
+        guard let job = jobs[id], let pid = job.pid, job.paused else { return }
+        kill(pid, SIGCONT)
+        job.paused = false
+    }
+
+    /// The naming screen after export: every label it shows, an empty name for a placeholder.
+    func saveNames(_ id: String, names: [String: String], merges: [[String]]) {
+        guard
+            let data = try? JSONSerialization.data(withJSONObject: ["names": names, "merges": merges]),
+            let decisions = String(data: data, encoding: .utf8)
+        else { return }
+        runJob(id, label: L("Saving names…"), arguments: ["names", id, "--decisions", decisions], failureStatus: nil)
+    }
+
+    /// Meetings waiting in the review status from before naming became optional.
     func finalize(_ id: String, names: [String: String], merges: [[String]]) {
         guard
             let data = try? JSONSerialization.data(withJSONObject: ["names": names, "merges": merges]),
@@ -340,7 +376,9 @@ final class AppModel: ObservableObject {
                     }
                     self?.jobs[id].map { $0.label = L("Preparing…") }
                 }
-                _ = try await client.run(arguments) { [weak self] event in
+                _ = try await client.run(arguments, onStart: { [weak self] pid in
+                    Task { @MainActor [weak self] in self?.jobs[id]?.pid = pid }
+                }) { [weak self] event in
                     guard event.name == "progress" else { return }
                     let label = event.fields["label"] as? String ?? ""
                     let fraction = event.fields["fraction"] as? Double ?? 0
@@ -351,8 +389,7 @@ final class AppModel: ObservableObject {
                         job.fraction = fraction
                     }
                 }
-                // Processing ends in review when speakers need naming; done means exported.
-                if self?.store.load(id: id)?.status == .done {
+                if queued, self?.store.load(id: id)?.status == .done {
                     self?.support.meetingCompleted(id)
                 }
             } catch is CancellationError {

@@ -58,6 +58,13 @@ def cmd_finalize(args) -> Any:
     return pipeline.finalize(_load(args.session), decisions.get("names"), decisions.get("merges"), emit)
 
 
+def cmd_names(args) -> Any:
+    from . import pipeline
+
+    decisions = json.loads(args.decisions) if args.decisions else {}
+    return pipeline.review_names(_load(args.session), decisions.get("names"), decisions.get("merges"))
+
+
 def cmd_rename(args) -> Any:
     from . import pipeline
 
@@ -180,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     command("setup", cmd_setup)
     command("process", cmd_process, session_arg)
     command("finalize", cmd_finalize, session_arg, (["--decisions"], {"help": 'JSON: {"names": {...}, "merges": [[keep, absorbed]]}'}))
+    command("names", cmd_names, session_arg, (["--decisions"], {"help": 'JSON: {"names": {label: name or ""}, "merges": [[keep, absorbed]]}'}))
     command("rename", cmd_rename, (["file"], {}), (["speaker"], {}), (["name"], {}))
     command("edit", cmd_edit, session_arg, (["--op"], {"required": True, "help": "JSON, see verbalog/edit.py"}))
     command("retitle", cmd_retitle, session_arg, (["title"], {}))

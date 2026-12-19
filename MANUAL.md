@@ -175,7 +175,7 @@ To transcribe a meeting recorded elsewhere, such as a call's recording, a voice 
 - **Files:** WAV, M4A, MP3, AIFF, FLAC, or the sound of a video such as MP4 or MOV.
 - **Title and date:** the title defaults to the file name, the date to the file's creation date. Change them if needed.
 - **Languages spoken, people speaking, expected participants:** as for a new meeting. All the voices are on one track, so Verbalog separates them by sound alone: giving the number of people speaking helps a lot.
-- **Import and Transcribe** copies the sound into a new meeting and processes it straight away, then the usual review follows.
+- **Import and Transcribe** copies the sound into a new meeting and processes it straight away, then you can name the speakers whenever you like.
 
 Your file is only read, never changed or deleted. Verbalog deletes its own copy after transcription, like any recording. Imported meetings show **Imported recording** instead of a meeting type, and their notes are empty, since nobody took notes while they were recorded.
 
@@ -206,7 +206,7 @@ Tick the languages people will actually speak: French, English, German, Dutch, S
 
 - **I'm wearing a headset** (Video Call and Hybrid): without a headset, your mic also picks up remote voices. Verbalog removes those duplicates after the meeting.
 - **People in the room (including me)** and **Remote participants**: knowing the number of people makes voice separation much better. Leave them on **Unknown** if you aren't sure.
-- **Expected participants**: names separated by commas, semicolons or line breaks. These names correct typos when you name speakers, help Whisper spell them, and fill the **Participants** menu on the review screen.
+- **Expected participants**: names separated by commas, semicolons or line breaks. These names correct typos when you name speakers, help Whisper spell them, and fill the **Participants** menu on the **Name Speakers** screen.
 
 ### Audio sources
 
@@ -333,24 +333,30 @@ Verbalog separates the voices, transcribes, removes duplicates if needed, and me
 
 You can start a new meeting while another is being processed. Meetings are processed one at a time: the others show **Waiting for the other meetings to be processed…** and start in turn.
 
+**Pause** frees the processor, for a call or a presentation, and **Resume** continues where processing stopped. While paused, the memory it uses stays taken, and the other meetings keep waiting in the queue. Quitting Verbalog stops a paused job like a running one.
+
+To process several recorded meetings in one go, for example at the end of the day, click the ▶︎ button next to **Meetings** in the sidebar, or choose **File › Process All Waiting Meetings**. They're processed one after another, oldest first.
+
 **Cancel** stops processing and keeps the audio. The meeting then shows **Start Processing**, which you can use whenever you like. The same screen appears after a failure, or after a recording recovered from a crash.
 
 Until it's processed, a meeting's title, type, languages, counts and names can still be changed: click **Edit Details…** under the title. Processing uses these values, so fix a wrong count or a missing language before starting it.
 
-### The review screen: Speakers to Identify
+### Naming speakers
 
-This screen appears only if a speaker is still unnamed, or if one of your hints needs checking. Otherwise Verbalog exports straight away.
+Naming isn't a step you have to go through: processing exports the transcript straight away. Speakers that your hints or voiceprints didn't name appear as "Speaker 1", "Room speaker 2" and so on, and the meeting shows **Some speakers aren't named yet**, with a mark in the sidebar.
+
+Click **Name Speakers…** in that banner, or the people button before the speaker names at the top of any finished meeting. You can come back to this screen as often as you like, for example once you've read the transcript.
 
 Each speaker has a card showing their speaking time and up to three of their longest quotes.
 
-- **Listen:** click the play button by a quote to hear 5 seconds from that point. Click again to stop.
-- **Name:** type a name, or choose from the **Participants** menu. Leave it empty to keep "Speaker 1" and so on.
-- **Merge:** if one person was split into two speakers, use **Merge › Same person as…** on the card. **Undo Merge** reverses it before you confirm.
+- **Listen:** while the audio is kept, click the play button by a quote to hear 5 seconds from that point. Click again to stop.
+- **Name:** type a name, or choose from the **Participants** menu. Empty the field to go back to "Speaker 1" and so on.
+- **Merge:** if one person was split into two speakers, use **Merge › Same person as…** on the card. **Undo Merge** reverses it before you save.
 - **Hints to check** lists your `@Jim` hints that couldn't be applied. Typically nobody was speaking, two voices were active at once, or a voice already had another name.
 
-When you're done, click **Confirm and Export**.
+**Save Names** updates the whole transcript and its files at once. **Undo** in the meeting's toolbar reverts it.
 
-> **With the default setting, confirming deletes the audio.** This is then your last chance to listen to it. You can still rename speakers and fix the text afterwards, but not listen or transcribe again. To keep it for a while, change **Delete audio after** in Settings.
+> **With the default setting, the audio waits for the names.** Under **Delete audio after: Transcription done**, the audio is kept until you first save this screen, so you can listen to the voices while naming. Saving then deletes it. To keep it longer, change **Delete audio after** in Settings.
 
 ### When the audio is deleted
 
@@ -360,7 +366,7 @@ Once the export is written, Verbalog checks that the transcript covers at least 
 
   | Delete audio after | The audio goes |
   |---|---|
-  | **Transcription done** (default) | Right away |
+  | **Transcription done** (default) | Right away, or once you first save **Name Speakers** if some speakers weren't named |
   | **Transcript copied or sent** | When you copy the transcript, save it with the Export menu, or copy, save or send it from **Send to LLM** |
   | **2 days**, **7 days**, **30 days** | That long after processing. Checked when Verbalog opens, then every hour |
   | **Manually (not recommended)** | Only when you click **Delete Audio** |
@@ -368,7 +374,6 @@ Once the export is written, Verbalog checks that the transcript covers at least 
   Until then, you can listen to each block of the transcript (see [Listening to the audio](#listening-to-the-audio)). Changing the setting applies to meetings already processed too.
 - **If it doesn't,** the audio is kept and the meeting shows a warning, whatever the setting. Check the transcript, then remove the audio with **Delete Audio** at the top of the meeting.
 
-If every speaker is already named, no review screen appears and this check runs immediately.
 
 ---
 
@@ -527,7 +532,7 @@ French and English are the most tested. The other languages rely on the same Whi
 
 ## 10. Voiceprints
 
-A voiceprint lets Verbalog recognize a person's voice automatically in later meetings. It's optional: live hints and the review screen work without one.
+A voiceprint lets Verbalog recognize a person's voice automatically in later meetings. It's optional: live hints and **Name Speakers** work without one.
 
 To record one, go to Settings › Voiceprints and choose **Record a Voiceprint…**, which requires the speaker model:
 
@@ -537,7 +542,7 @@ To record one, go to Settings › Voiceprints and choose **Record a Voiceprint�
 
 The recording is deleted as soon as the voiceprint is computed.
 
-If several names are available for one voice, your `@Jim` hints win over voiceprints, and voiceprints come before the review screen. Each voiceprint can name only one speaker per meeting.
+If several names are available for one voice, your `@Jim` hints win over voiceprints, and voiceprints come before **Name Speakers**. Each voiceprint can name only one speaker per meeting.
 
 > Voiceprints are biometric data (GDPR, article 9). They're encrypted on this Mac with a key in your Keychain, and **Delete** removes one at any time. Recording a colleague's voice requires their explicit consent.
 
@@ -656,10 +661,10 @@ Check Microphone in System Settings › Privacy & Security, and the selected inp
 Starting a call (WhatsApp, Teams, Zoom…) can switch a Bluetooth headset to call mode, and its microphone can then stop reaching Verbalog. Verbalog reconnects the mic by itself. If the headset still records nothing a few seconds later, Verbalog switches to the Mac's built-in microphone for the rest of the meeting and says so: it still hears your voice. If no microphone records anything, a red banner appears, the Dock icon bounces and shows **No mic**: end the meeting and start a new one after the call has started, or choose the Mac's microphone as **Microphone** in the form. When the mic recorded almost nothing during a whole call, processing says so and keeps the audio, so you can check before deleting it.
 
 **No sound when playing extracts on Bluetooth headphones.**
-This has been seen on a Sony WH-CH520 after a call: macOS reports normal playback, but the headphones stay silent. Verbalog now tells the headphones that playback has started, which is intended to fix this. If it's still silent, play a few seconds of music in another app and try again, or switch the output to the Mac's speakers in the Sound menu. Do this before confirming the review screen, since confirming deletes the audio.
+This has been seen on a Sony WH-CH520 after a call: macOS reports normal playback, but the headphones stay silent. Verbalog now tells the headphones that playback has started, which is intended to fix this. If it's still silent, play a few seconds of music in another app and try again, or switch the output to the Mac's speakers in the Sound menu. Do this before saving **Name Speakers**, since with the default setting saving deletes the audio.
 
 **People were merged into one speaker, or one person was split into two.**
-Give the number of people next time. To fix it now, use **Merge** on the review screen. In a finished meeting, reassign the blocks to the right speaker.
+Give the number of people next time. To fix it now, use **Merge** in **Name Speakers**, or reassign the blocks to the right speaker.
 
 **A passage has rough punctuation or an approximate speaker.**
 Verbalog recovers speech that the speaker model mistook for silence, and these passages can be less polished. Fix them with the editing tools.
@@ -699,7 +704,6 @@ The audio is kept, and the error is shown on the meeting. `~/.verbalog/backend.l
 
 ## 15. Known limitations
 
-- Editing tools only work on finished meetings, not on the review screen.
 - Once the audio is deleted, a meeting can't be listened to or transcribed again.
 - Audio kept by versions of Verbalog before the **Delete audio after** setting is never deleted by its delays: remove it with **Delete Audio**.
 - Audio that's been kept can't be reprocessed from a finished meeting's screen. See [Advanced use](#16-advanced-use).

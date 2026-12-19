@@ -18,10 +18,20 @@ struct ProcessingView: View {
                 Text(model.meta(id)?.title ?? "").font(.title2.weight(.semibold))
                 HStack {
                     ProgressView(value: job.fraction)
+                        .tint(job.paused ? .secondary : .accentColor)
                     Text("\(Int(job.fraction * 100)) %").monospacedDigit().foregroundStyle(.secondary)
+                    if job.pid != nil {
+                        if job.paused {
+                            Button("Resume", systemImage: "play.fill") { model.resumeJob(id) }
+                                .help("Continue processing where it stopped")
+                        } else {
+                            Button("Pause", systemImage: "pause.fill") { model.pauseJob(id) }
+                                .help("Free the processor for now. Other meetings wait in the queue until you resume.")
+                        }
+                    }
                     Button("Cancel") { model.cancelJob(id) }
                 }
-                Text(job.label).font(.callout).foregroundStyle(.secondary)
+                Text(job.paused ? L("Paused: \(job.label)") : job.label).font(.callout).foregroundStyle(.secondary)
             }
             .padding(20)
             Divider()
@@ -179,14 +189,20 @@ final class SnippetPlayer: ObservableObject {
     }
 }
 
+/// Naming speakers. Shown in place for meetings still in the old review status; otherwise
+/// opened as a sheet from a finished meeting, as often as needed (`onClose` set).
 struct ReviewView: View {
     @EnvironmentObject private var model: AppModel
     let session: SessionMeta
+    var onClose: (() -> Void)? = nil
 
     @State private var transcript: Transcript?
     @State private var names: [String: String] = [:]
     @State private var mergedInto: [String: String] = [:]
+    @State private var hasAudio = false
     @StateObject private var player = SnippetPlayer()
+
+    private var revising: Bool { onClose != nil }
 
     private var labels: [String] {
         guard let transcript else { return [] }
@@ -202,12 +218,17 @@ struct ReviewView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Speakers to Identify").font(.title2.weight(.semibold))
+                    Text(revising ? "Name Speakers" : "Speakers to Identify").font(.title2.weight(.semibold))
                     Group {
-                        if model.audioPolicy == .transcription {
-                            Text("Leave empty to keep “Speaker”. The audio is deleted once you confirm this screen.")
+                        if revising {
+                            Text("Names apply to the whole transcript, and you can come back here at any time. Leave a name empty to keep “Speaker”.")
                         } else {
                             Text("Leave empty to keep “Speaker”.")
+                        }
+                        // After export, only validated audio goes; audio kept for a warning stays.
+                        if hasAudio, model.audioPolicy == .transcription,
+                           !revising || (session.names_pending == true && session.audio_validated_at != nil) {
+                            Text("The audio is deleted once you confirm this screen.")
                         }
                     }
                     .foregroundStyle(.secondary)
@@ -228,7 +249,12 @@ struct ReviewView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Confirm and Export", systemImage: "checkmark") { finish() }
+                if revising {
+                    Button("Cancel") { player.stop(); onClose?() }
+                        .keyboardShortcut(.cancelAction)
+                        .controlSize(.large)
+                }
+                Button(revising ? "Save Names" : "Confirm and Export", systemImage: "checkmark") { finish() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
@@ -240,6 +266,9 @@ struct ReviewView: View {
             transcript = model.store.transcript(id: session.id)
             for (label, speaker) in transcript?.speakers ?? [:] {
                 names[label] = speaker.name ?? ""
+            }
+            hasAudio = ["mic", "system"].contains {
+                FileManager.default.fileExists(atPath: model.store.audioURL(id: session.id, track: $0).path)
             }
         }
         .onDisappear { player.stop() }
@@ -289,14 +318,16 @@ struct ReviewView: View {
             ForEach(speaker.samples, id: \.self) { sample in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     let key = "\(label)-\(sample.t)"
-                    Button {
-                        player.toggle(key: key, url: model.store.audioURL(id: session.id, track: sample.track ?? speaker.track), at: sample.t)
-                    } label: {
-                        Image(systemName: player.playing == key ? "stop.circle" : "play.circle")
+                    if hasAudio {
+                        Button {
+                            player.toggle(key: key, url: model.store.audioURL(id: session.id, track: sample.track ?? speaker.track), at: sample.t)
+                        } label: {
+                            Image(systemName: player.playing == key ? "stop.circle" : "play.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Listen to 5 seconds")
+                        .accessibilityLabel(player.playing == key ? "Stop" : "Listen to 5 seconds")
                     }
-                    .buttonStyle(.plain)
-                    .help("Listen to 5 seconds")
-                    .accessibilityLabel(player.playing == key ? "Stop" : "Listen to 5 seconds")
                     Text(TimeFormat.hms(sample.t)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     Text("“\(sample.text)”").textSelection(.enabled)
                 }
@@ -342,8 +373,15 @@ struct ReviewView: View {
 
     private func finish() {
         player.stop()
-        let cleaned = names.mapValues { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.value.isEmpty }
+        let trimmed = names.mapValues { $0.trimmingCharacters(in: .whitespaces) }
         let merges = mergedInto.map { [$0.value, $0.key] }
-        model.finalize(session.id, names: cleaned, merges: merges)
+        if revising {
+            // Every label still shown, empty included: that's how a name is taken back.
+            let shown = trimmed.filter { mergedInto[$0.key] == nil && transcript?.speakers[$0.key] != nil }
+            onClose?()
+            model.saveNames(session.id, names: shown, merges: merges)
+        } else {
+            model.finalize(session.id, names: trimmed.filter { !$0.value.isEmpty }, merges: merges)
+        }
     }
 }

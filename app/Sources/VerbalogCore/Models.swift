@@ -91,6 +91,8 @@ public struct SessionMeta: Codable, Identifiable, Hashable, Sendable {
     /// Where the sidebar files it: nil at the root, where new meetings land.
     public var folder: String?
     public var tags: [String]?
+    /// Exported with placeholders for unnamed speakers: the naming screen hasn't been confirmed.
+    public var names_pending: Bool?
 
     public var createdDate: Date? {
         ISO8601DateFormatter.withTimeZone.date(from: created_at)

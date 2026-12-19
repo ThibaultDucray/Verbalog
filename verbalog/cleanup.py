@@ -101,6 +101,8 @@ def audio_due(session: Session, policy: str, now: datetime, copied: bool = False
         return False
     if copied:
         return policy == "copy"
+    if policy == "transcription" and session.data.get("names_pending"):
+        return False  # kept for the naming screen's clips, until the names are checked
     days = POLICIES[policy]
     return days is not None and now - datetime.fromisoformat(validated) >= timedelta(days=days)
 

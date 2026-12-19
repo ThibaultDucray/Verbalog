@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Thibault Ducray
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Orchestration: process a recorded session, then finalize it after review."""
+"""Orchestration: process a recorded session into its final transcript; name speakers whenever."""
 
 from __future__ import annotations
 
@@ -102,9 +102,8 @@ def process(session: Session, emit: Emit = null_emit, transcriber: Transcriber |
         session.set(status="failed", error=str(exc))
         raise
 
-    if doc["needs_review"]:
-        session.set(status="review", warnings=doc["warnings"])
-        return {"status": "review", "session": session.id}
+    # Naming speakers isn't a step anymore: the transcript is exported with placeholders,
+    # and names can be given or changed at any time afterwards (review_names).
     return finalize(session, emit=emit, doc=doc)
 
 
@@ -288,8 +287,9 @@ def finalize(
 ) -> dict[str, Any]:
     cfg = config.load()
     doc = doc or session.load_transcript()
-    if names or merges or doc.get("needs_review"):
+    if names or merges:
         apply_review(doc, names, merges)
+    names_pending = bool(doc.get("needs_review"))
 
     outputs = export.save_outputs(session, doc, cfg)
     emit("progress", stage="cleanup", label=t("Validating and deleting audio"), fraction=0.99)
@@ -301,12 +301,35 @@ def finalize(
     if validation.ok:
         # Starts the "Delete audio after" delay, and marks the audio as safe to delete by itself.
         fields["audio_validated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
-        if cleanup.audio_policy(cfg, session) == "transcription":
+        # With names still to check, the audio waits for them: its clips help recognize voices.
+        if cleanup.audio_policy(cfg, session) == "transcription" and not names_pending:
             deleted = cleanup.delete_audio(session)
     else:
         warnings.append(t("Audio kept: {reason}.", reason=validation.reason))
-    session.set(status="done", warnings=warnings, coverage=round(validation.coverage, 3), duration=doc["duration"], **fields)
+    session.set(
+        status="done", warnings=warnings, coverage=round(validation.coverage, 3), duration=doc["duration"],
+        names_pending=names_pending, **fields,
+    )
     return {"status": "done", "session": session.id, "outputs": outputs, "audio_deleted": deleted, "coverage": validation.coverage}
+
+
+def review_names(session: Session, names: dict[str, str] | None = None, merges: list[list[str]] | None = None) -> dict[str, Any]:
+    """The naming screen, at any time after processing. Every label it shows comes back in
+    `names`: an empty name puts the placeholder back. Undoable like any transcript edit."""
+    cfg = config.load()
+    doc = session.load_transcript()
+    edit.snapshot(session, doc)
+    for label, name in (names or {}).items():
+        if label in doc["speakers"] and not name.strip():
+            doc["speakers"][label]["name"] = None
+            doc["speakers"][label]["source"] = None
+    apply_review(doc, {label: name for label, name in (names or {}).items() if name.strip()}, merges)
+    outputs = export.save_outputs(session, doc, cfg)
+    session.set(names_pending=False)
+    deleted: list[str] = []
+    if cleanup.audio_policy(cfg, session) == "transcription" and session.data.get("audio_validated_at"):
+        deleted = cleanup.delete_audio(session)
+    return {"session": session.id, "outputs": outputs, "audio_deleted": deleted}
 
 
 def rename_speaker(session: Session, speaker: str, name: str) -> dict[str, Any]:

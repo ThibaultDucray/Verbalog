@@ -129,15 +129,17 @@ public struct BackendClient: Sendable {
     public var needsUpdate: Bool { layout.hasPython && !layout.lockMatches }
 
     /// Runs a job to completion and returns its `result` event. Cancelling the task terminates the process.
+    /// `onStart` gets the process identifier, for pausing a long job with SIGSTOP and SIGCONT.
     public func run(
         _ arguments: [String],
         stdin: String? = nil,
+        onStart: (@Sendable (Int32) -> Void)? = nil,
         onEvent: (@Sendable (BackendEvent) -> Void)? = nil
     ) async throws -> [String: Any] {
         guard isInstalled else {
             throw BackendError(message: L("The Python backend isn't installed: install it from Status & Models."))
         }
-        return try await launch(executable: python, arguments: ["-m", "verbalog"] + arguments, stdin: stdin, onEvent: onEvent)
+        return try await launch(executable: python, arguments: ["-m", "verbalog"] + arguments, stdin: stdin, onStart: onStart, onEvent: onEvent)
     }
 
     /// For the setup screen: `uv sync` in a release, the repo's install script otherwise.
@@ -159,6 +161,7 @@ public struct BackendClient: Sendable {
         executable: URL,
         arguments: [String],
         stdin: String?,
+        onStart: (@Sendable (Int32) -> Void)? = nil,
         onEvent: (@Sendable (BackendEvent) -> Void)?,
         parseLines: Bool = true
     ) async throws -> [String: Any] {
@@ -237,6 +240,7 @@ public struct BackendClient: Sendable {
                 }
                 do {
                     try process.run()
+                    onStart?(process.processIdentifier)
                     if let stdin { input.fileHandleForWriting.write(Data(stdin.utf8)) }
                     try? input.fileHandleForWriting.close()
                 } catch {
@@ -245,7 +249,9 @@ public struct BackendClient: Sendable {
                 }
             }
         } onCancel: {
-            if process.isRunning { process.terminate() }
+            guard process.isRunning else { return }
+            process.terminate()
+            kill(process.processIdentifier, SIGCONT)  // a paused process only acts on SIGTERM once resumed
         }
     }
 }
