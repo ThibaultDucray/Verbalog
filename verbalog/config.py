@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import fcntl
+import json
 import os
 import tomllib
 from pathlib import Path
@@ -146,13 +147,30 @@ def update(changes: dict[str, Any]) -> dict[str, Any]:
     return deep_merge(DEFAULTS, saved)
 
 
-def read_glossary(cfg: dict[str, Any]) -> list[str]:
-    path = expand(cfg["transcription"]["glossary_file"])
-    if not path.exists():
-        return []
+def parse_glossary(text: str) -> list[str]:
+    """One term per line or comma-separated; lines starting with # are comments."""
     terms: list[str] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             terms.extend(t.strip() for t in line.split(",") if t.strip())
     return terms
+
+
+def folder_glossary(folder: str | None) -> list[str]:
+    """The glossary of a sidebar folder, kept in library.json by the app."""
+    if not folder:
+        return []
+    try:
+        library = json.loads((home() / "library.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    text = (library.get("glossaries") or {}).get(folder)
+    return parse_glossary(text) if isinstance(text, str) else []
+
+
+def read_glossary(cfg: dict[str, Any], folder: str | None = None) -> list[str]:
+    """The folder's terms first, as the more specific ones, then the global glossary."""
+    path = expand(cfg["transcription"]["glossary_file"])
+    terms = folder_glossary(folder) + (parse_glossary(path.read_text(encoding="utf-8")) if path.exists() else [])
+    return list(dict.fromkeys(terms))

@@ -237,3 +237,59 @@ def test_subtitle_credits_are_dropped_in_every_supported_language():
     assert not is_hallucination("Hemos validado el presupuesto.", GOOD)
     assert not is_hallucination("Abbiamo approvato il budget.", GOOD)
     assert not is_hallucination("Aprovamos o orçamento.", GOOD)
+
+
+def _bilingual(monkeypatch, script):
+    """A French and English transcriber whose decodes follow script[(chunk start, forced language)]."""
+    tr = MlxTranscriber("model")
+    calls = []
+
+    def decode(chunk, prompt, language=None):
+        start = round(float(chunk[0]), 1)  # each test chunk is filled with its start time
+        calls.append((start, language))
+        return script[(start, language)]
+
+    monkeypatch.setattr(tr, "_decode", decode)
+    return tr, calls
+
+
+def _audio_marked(regions):
+    audio = np.zeros(au.SR * 60, dtype=np.float32)
+    for start, end in regions:
+        audio[int(start * au.SR) : int(end * au.SR)] = start
+    return audio
+
+
+def test_short_minority_chunk_is_decoded_again_in_the_dominant_language(monkeypatch):
+    regions = [(0.0, 20.0), (20.0, 23.0), (30.0, 50.0), (50.0, 52.0)]
+    en = lambda text, lp=-0.3: {"language": "en", "segments": [seg(text=text, avg_logprob=lp, start=0.0, end=1.0)]}
+    fr = lambda text, lp=-0.3: {"language": "fr", "segments": [seg(text=text, avg_logprob=lp, start=0.0, end=1.0)]}
+    tr, calls = _bilingual(monkeypatch, {
+        (0.0, None): en(" Let's review the roadmap."),
+        (20.0, None): fr(" Ouais c'est.", -0.7),  # misheard English
+        (20.0, "en"): en(" Yeah, it is.", -0.4),
+        (30.0, None): en(" The rollout starts next week."),
+        (50.0, None): fr(" Merci beaucoup.", -0.2),  # really French
+        (50.0, "en"): en(" Thank you very much.", -0.6),
+    })
+    texts = [s.text for s in tr.transcribe_regions(_audio_marked(regions), regions)]
+    assert texts == ["Let's review the roadmap.", "Yeah, it is.", "The rollout starts next week.", "Merci beaucoup."]
+    assert tr.redecoded == 1
+    assert (0.0, "en") not in calls and (30.0, "en") not in calls  # long or dominant chunks aren't redone
+
+
+def test_no_dominant_pass_when_languages_are_balanced_or_single(monkeypatch):
+    regions = [(0.0, 10.0), (10.0, 13.0), (20.0, 28.0)]
+    tr, calls = _bilingual(monkeypatch, {
+        (0.0, None): {"language": "en", "segments": [seg(text=" One.", start=0.0, end=1.0)]},
+        (10.0, None): {"language": "fr", "segments": [seg(text=" Deux.", start=0.0, end=1.0)]},
+        (20.0, None): {"language": "fr", "segments": [seg(text=" Trois.", start=0.0, end=1.0)]},
+    })
+    tr.transcribe_regions(_audio_marked(regions), regions)
+    assert all(language is None for _, language in calls)
+
+
+def test_prompt_names_only_the_meeting_languages():
+    assert build_prompt([]) == "Réunion en français et en anglais. Meeting in French and English."
+    assert build_prompt(["Jira"], ["en"]) == "Meeting in English. Glossary: Jira."
+    assert build_prompt([], ["fr", "de"]) == "Réunion en français. Besprechung auf Deutsch."

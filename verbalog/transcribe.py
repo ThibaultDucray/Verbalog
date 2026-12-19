@@ -45,6 +45,21 @@ MIN_AVG_LOGPROB = -1.0  # below this, a segment is noise rather than speech
 SUPPORTED_LANGUAGES = ("fr", "en", "de", "nl", "es", "it", "pt")
 DEFAULT_LANGUAGES = ("fr", "en")
 MAX_PROMPT_TOKENS = 223  # Whisper keeps only the last ones, so an overlong prompt loses its start
+# Dominant-language pass: in a meeting mostly in one language, short chunks detected in
+# another are usually that language misheard ("OK", "yeah", a name), not someone switching.
+DOMINANT_SHARE = 0.75  # of the transcribed speech, for a language to count as dominant
+SHORT_CHUNK = 8.0  # seconds: longer chunks are trusted, people do switch languages
+SAME_LIKELIHOOD = 0.1  # the dominant-language decode wins unless clearly less likely
+# Says which languages to expect: an English-only prompt keeps English speech in English.
+LANGUAGE_HINTS = {
+    "fr": "Réunion en français.",
+    "en": "Meeting in English.",
+    "de": "Besprechung auf Deutsch.",
+    "nl": "Vergadering in het Nederlands.",
+    "es": "Reunión en español.",
+    "it": "Riunione in italiano.",
+    "pt": "Reunião em português.",
+}
 
 
 class Transcriber(Protocol):
@@ -53,20 +68,24 @@ class Transcriber(Protocol):
     ) -> list[Segment]: ...
 
 
-def build_prompt(glossary: Sequence[str]) -> str:
-    prompt = "Réunion en français et en anglais. Meeting in French and English."
+def build_prompt(glossary: Sequence[str], languages: Sequence[str] = DEFAULT_LANGUAGES) -> str:
+    languages = tuple(languages)
+    if set(languages) == {"fr", "en"}:
+        prompt = "Réunion en français et en anglais. Meeting in French and English."
+    else:
+        prompt = " ".join(LANGUAGE_HINTS[code] for code in languages if code in LANGUAGE_HINTS)
     if glossary:
-        prompt += " Glossaire / glossary : " + ", ".join(glossary) + "."
-    return prompt
+        prompt += (" Glossaire / glossary : " if "fr" in languages else " Glossary: ") + ", ".join(glossary) + "."
+    return prompt.strip()
 
 
-def fit_glossary(glossary: Sequence[str]) -> tuple[list[str], list[str]]:
+def fit_glossary(glossary: Sequence[str], languages: Sequence[str] = DEFAULT_LANGUAGES) -> tuple[list[str], list[str]]:
     """Split terms into those that fit in the prompt and those that don't, keeping order."""
     from mlx_whisper.tokenizer import get_tokenizer
 
     tokenizer = get_tokenizer(multilingual=True, num_languages=100, task="transcribe")
     for count in range(len(glossary), 0, -1):
-        if len(tokenizer.encode(" " + build_prompt(glossary[:count]))) <= MAX_PROMPT_TOKENS:
+        if len(tokenizer.encode(" " + build_prompt(glossary[:count], languages))) <= MAX_PROMPT_TOKENS:
             return list(glossary[:count]), list(glossary[count:])
     return [], list(glossary)
 
@@ -168,8 +187,9 @@ class MlxTranscriber:
     def __init__(self, model: str, glossary: Sequence[str] = (), languages: Sequence[str] = DEFAULT_LANGUAGES):
         self.model = model
         self.languages = meeting_languages(languages)
-        self.terms, self.dropped_terms = fit_glossary(list(glossary))
-        self.prompt = build_prompt(self.terms)
+        self.terms, self.dropped_terms = fit_glossary(list(glossary), self.languages)
+        self.prompt = build_prompt(self.terms, self.languages)
+        self.redecoded = 0  # chunks the dominant-language pass changed
 
     def _decode(self, chunk: np.ndarray, prompt: str | None, language: str | None = None) -> dict:
         import mlx_whisper
@@ -209,13 +229,50 @@ class MlxTranscriber:
                 return result
         return self._decode(chunk, None, language)
 
+    def _speech(self, result: dict) -> bool:
+        return any(not is_hallucination(seg.get("text", "").strip(), seg, self.prompt, self.terms) for seg in result.get("segments", []))
+
+    def dominant_language(self, decoded: Sequence[tuple[float, float, dict]]) -> str | None:
+        """The language of most of the speech, if one clearly leads."""
+        totals: dict[str, float] = {}
+        for start, end, result in decoded:
+            if result.get("language") in self.languages and self._speech(result):
+                totals[result["language"]] = totals.get(result["language"], 0.0) + end - start
+        if not totals:
+            return None
+        lang, seconds = max(totals.items(), key=lambda item: item[1])
+        return lang if seconds >= DOMINANT_SHARE * sum(totals.values()) else None
+
+    def _dominant_pass(self, audio: np.ndarray, decoded: list[tuple[float, float, dict]]) -> None:
+        """Short chunks in a minority language are decoded again in the dominant one, which
+        wins unless clearly less likely: a real switch of language stays as it was said."""
+        if len(self.languages) < 2:
+            return
+        dominant = self.dominant_language(decoded)
+        if dominant is None:
+            return
+        for index, (start, end, result) in enumerate(decoded):
+            if end - start > SHORT_CHUNK or result.get("language") in (dominant, None) or not self._speech(result):
+                continue
+            chunk = au.slice_seconds(audio, start, end).astype(np.float32)
+            forced = self._decode(chunk, self.prompt, dominant)
+            if _needs_retry(forced, self.prompt, self.terms):
+                forced = self._retry(chunk, dominant)
+            if self._speech(forced) and _mean_logprob(forced) >= _mean_logprob(result) - SAME_LIKELIHOOD:
+                decoded[index] = (start, end, {**forced, "language": dominant})
+                self.redecoded += 1
+
     def transcribe_regions(self, audio, regions, progress=None):
-        segments: list[Segment] = []
+        decoded: list[tuple[float, float, dict]] = []
         for index, (start, end) in enumerate(regions):
             chunk = au.slice_seconds(audio, start, end)
-            if chunk.size < au.SR // 10:
-                continue
-            result = self._transcribe(chunk.astype(np.float32))
+            if chunk.size >= au.SR // 10:
+                decoded.append((start, end, self._transcribe(chunk.astype(np.float32))))
+            if progress:
+                progress((index + 1) / max(1, len(regions)))
+        self._dominant_pass(audio, decoded)
+        segments: list[Segment] = []
+        for start, end, result in decoded:
             lang = result.get("language") or ""
             for seg in result.get("segments", []):
                 text = seg.get("text", "").strip()
@@ -226,6 +283,4 @@ class MlxTranscriber:
                     for w in seg.get("words", [])
                 ]
                 segments.append(Segment(start + float(seg["start"]), start + float(seg["end"]), text, lang, words))
-            if progress:
-                progress((index + 1) / max(1, len(regions)))
         return segments

@@ -488,6 +488,10 @@ final class AppModel: ObservableObject {
         organize { try store.renameFolder(old, to: new) }
     }
 
+    func setFolderGlossary(_ folder: String, _ text: String) {
+        organize { try store.setFolderGlossary(folder, text) }
+    }
+
     func deleteFolder(_ name: String) {
         let alert = NSAlert()
         alert.messageText = L("Delete the folder “\(name)”?")

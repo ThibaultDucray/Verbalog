@@ -152,7 +152,7 @@ Folders and tags organize meetings once they're over. A meeting is in at most on
 | Rename or delete a folder | Right-click it. Deleting a folder moves its meetings back to Meetings; none is deleted |
 | Tag a meeting | Right-click it and choose **Tags…**, or click **Add Tags** under the meeting's title. Tags you've used before are suggested |
 
-The folder menu and the tags also appear under a meeting's title. Folders and tags stay on your Mac, in the meeting's `session.json` and `~/.verbalog/library.json`. They aren't exported or sent to an LLM.
+The folder menu and the tags also appear under a meeting's title. Folders and tags stay on your Mac, in the meeting's `session.json` and `~/.verbalog/library.json`. They aren't exported or sent to an LLM. A folder's glossary is the exception: like the Business Glossary, its terms go into the exported Markdown's header.
 
 ### Sorting, filtering and searching
 
@@ -542,6 +542,8 @@ smart metering
 
 It applies to every meeting processed after you save it.
 
+**Folder glossaries.** Terms that only matter for one client or project can go with its folder instead: right-click the folder in the sidebar and choose **Folder Glossary…**. A meeting filed in that folder when it's processed gets the folder's terms first, then the Business Glossary. Renaming the folder keeps its glossary; deleting the folder deletes it.
+
 - **It's a hint, not a guarantee.** Whisper becomes more likely to use your spelling. A name that sounds exactly like an ordinary spelling can still come out differently. Fix these with **Edit Text…**.
 - **Keep it short.** Whisper can only take a limited amount of hint text, so keep it to the words it actually gets wrong. Participants come first, then the glossary, then sensitive terms. If the list is too long, the last terms are dropped and the meeting shows a warning.
 - **Don't list confidential names here.** Glossary terms are written into the exported Markdown's header, so they can reach an LLM. Put them under **Sensitive Terms** instead: Whisper still gets them as hints, and they're pseudonymized and left out of that list.
@@ -643,7 +645,7 @@ The [privacy notice](PRIVACY.md) lists everything Verbalog stores, for how long,
 |---|---|
 | `~/Verbalog` | Exports: `<date>_<title>.md`, `.json` and `_synthese.md` |
 | `~/.verbalog/sessions/<id>/` | Working data per meeting, private to your user: audio until deleted, notes, transcript, pseudonym table, undo history |
-| `~/.verbalog/library.json` | The names of your meeting folders |
+| `~/.verbalog/library.json` | The names of your meeting folders and their glossaries |
 | `~/.verbalog/config.toml` | Your settings |
 | `~/.verbalog/glossary.txt`, `sensitive.txt` | Your lists |
 | `~/.verbalog/voiceprints/` | Encrypted voiceprints |

@@ -53,7 +53,7 @@ A voiceprint lets Verbalog recognize someone's voice in later meetings. It's opt
 |---|---|
 | Settings, including your name | `~/.verbalog/config.toml` |
 | Your glossary and sensitive terms lists | `~/.verbalog/glossary.txt`, `sensitive.txt` |
-| The names of your meeting folders | `~/.verbalog/library.json` |
+| The names of your meeting folders and their glossaries | `~/.verbalog/library.json` |
 | Technical log of the last processing run: progress and error messages, which may include a meeting's title or file paths, but no audio | `~/.verbalog/backend.log` |
 | Interface preferences: language, remembered audio sources, your custom LLM site, sidebar sorting and open folders, and for the support invitation, the identifiers of finished meetings (their date and title), used only to count them | `~/Library/Preferences/app.verbalog.Verbalog.plist` |
 | Hugging Face token, Anthropic API key, voiceprint key | macOS Keychain, service `verbalog` |

@@ -86,6 +86,37 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(store.load(id: a)?.tags, ["budget", "Q3"])
     }
 
+    func testFolderGlossaries() throws {
+        let home = tempHome()
+        let store = SessionStore(home: home)
+        // A library.json from before glossaries existed still reads.
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try Data(#"{"folders":["Run"]}"#.utf8).write(to: home.appendingPathComponent("library.json"))
+        XCTAssertEqual(store.folderGlossary("Run"), "")
+
+        try store.setFolderGlossary("Run", "Intune\nJira")
+        try store.setFolderGlossary("Build", "# only a comment\n")
+        XCTAssertEqual(store.folderGlossary("Build"), "", "no term left removes it")
+        XCTAssertEqual(store.folders(for: []), ["Build", "Run"], "setting a glossary saves the folder")
+
+        try store.createFolder("Other")
+        XCTAssertEqual(store.folderGlossary("Run"), "Intune\nJira", "saving folders keeps the glossaries")
+
+        try store.setFolderGlossary("Ops", "ServiceNow")
+        try store.renameFolder("Run", to: "Ops")
+        XCTAssertEqual(store.folderGlossary("Ops"), "ServiceNow\nIntune\nJira", "a merge keeps both glossaries")
+        XCTAssertEqual(store.folderGlossary("Run"), "")
+
+        try store.deleteFolder("Ops")
+        try store.createFolder("Ops")
+        XCTAssertEqual(store.folderGlossary("Ops"), "", "deleting a folder drops its glossary")
+
+        // The key the backend reads (config.folder_glossary).
+        try store.setFolderGlossary("Run", "Intune")
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: home.appendingPathComponent("library.json"))) as! [String: Any]
+        XCTAssertEqual((raw["glossaries"] as? [String: String])?["Run"], "Intune")
+    }
+
     func testDirectoryPermissionsAndUniqueIDs() throws {
         let store = SessionStore(home: tempHome())
         let date = Date()

@@ -395,6 +395,18 @@ def test_sensitive_terms_reach_whisper_prompt_but_not_the_exported_glossary():
     assert config.read_glossary(config.load()) == ["SMOC"]
 
 
+def test_folder_glossary_comes_before_the_global_one():
+    (config.home() / "glossary.txt").write_text("SMOC, Jira\n", encoding="utf-8")
+    (config.home() / "library.json").write_text(json.dumps({"folders": ["Run"], "glossaries": {"Run": "# ops\nIntune\nJira, ServiceNow"}}))
+    assert config.read_glossary(config.load(), "Run") == ["Intune", "Jira", "ServiceNow", "SMOC"]
+    assert config.read_glossary(config.load(), "Other") == ["SMOC", "Jira"]
+    assert config.read_glossary(config.load()) == ["SMOC", "Jira"]
+    session, mic, system = visio_session()
+    session.set(folder="Run")
+    run_visio(Session.load(session.id), mic, system)
+    assert session.load_transcript()["glossary"][0] == "Intune"
+
+
 def test_participants_reach_the_whisper_prompt_first():
     (config.home() / "glossary.txt").write_text("Northwind, Zylex\n", encoding="utf-8")
     transcriber = pipeline.default_transcriber(config.load(), ["Gaspard", "Northwind"])
@@ -406,7 +418,7 @@ def test_meeting_participants_and_languages_are_given_to_the_default_transcriber
     session.set(languages=["es"])
     seen = {}
 
-    def default(cfg, participants=(), languages=(), meeting_terms=()):
+    def default(cfg, participants=(), languages=(), meeting_terms=(), folder=None):
         seen["participants"], seen["languages"] = participants, languages
         return transcriber_for(mic, system, [make_seg("Bonjour", 0.2, 2.8)], [])
 

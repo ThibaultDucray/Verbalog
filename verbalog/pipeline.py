@@ -79,12 +79,13 @@ def _diarize(diarizer: Diarizer, audio: np.ndarray, count: int | None, prefix: s
 
 def default_transcriber(
     cfg: dict[str, Any], participants: Sequence[str] = (), languages: Sequence[str] = (), meeting_terms: Sequence[str] = (),
+    folder: str | None = None,
 ) -> Transcriber:
     # Sensitive terms stay on this machine at this stage. Whisper spelling them right
     # is what lets the pseudonymizer recognize them later.
     sensitive = [term for _, term in pseudonymize.load_sensitive(config.expand(cfg["privacy"]["sensitive_file"]))]
     # First in, last to be cut: this meeting's own fixes matter most.
-    terms = [*meeting_terms, *participants, *config.read_glossary(cfg), *sensitive]
+    terms = [*meeting_terms, *participants, *config.read_glossary(cfg, folder), *sensitive]
     return MlxTranscriber(cfg["transcription"]["model"], list(dict.fromkeys(terms)), languages or cfg["transcription"]["languages"])
 
 
@@ -102,7 +103,7 @@ def process(session: Session, emit: Emit = null_emit, transcriber: Transcriber |
     try:
         transcriber = transcriber or default_transcriber(
             cfg, session.data.get("participants") or [], session.data.get("languages") or [],
-            corrections.terms(corrections.load(session)),
+            corrections.terms(corrections.load(session)), session.data.get("folder"),
         )
         doc = _process(session, cfg, emit, transcriber, diarizer or default_diarizer(cfg))
     except Exception as exc:
@@ -208,7 +209,7 @@ def _process(session: Session, cfg: dict[str, Any], emit: Emit, transcriber: Tra
 
     stages.run("merge")
     turns = merge.merge_tracks(*tracks)
-    corrections.apply(turns, corrections.load(session))  # the word fixes made on the live transcript
+    fixed_turns = corrections.apply(turns, corrections.load(session))  # the word fixes made on the live transcript
 
     expected = session.data.get("participants") or []
     speaker_cfg = cfg["speakers"]
@@ -249,7 +250,7 @@ def _process(session: Session, cfg: dict[str, Any], emit: Emit, transcriber: Tra
         "headset": headset,
         "languages": languages,
         "expected_participants": expected,
-        "glossary": config.read_glossary(cfg),
+        "glossary": config.read_glossary(cfg, session.data.get("folder")),
         "speakers": speakers,
         "turns": turns,
         "notes": [
@@ -260,6 +261,9 @@ def _process(session: Session, cfg: dict[str, Any], emit: Emit, transcriber: Tra
         "dedup_removed": [vars(r) for r in removed],
         "warnings": warnings,
         "mic_silent": mic_silent,
+        # Short chunks moved to the meeting's main language: a measure for tuning that pass.
+        "redecoded_chunks": getattr(transcriber, "redecoded", 0),
+        "word_fixes_applied": fixed_turns,
         "needs_review": bool(conflicts) or any(not s["name"] for s in speakers.values()),
     }
     session.save_transcript(doc)

@@ -386,6 +386,9 @@
 "Rename…" = "Renommer…";
 "Delete Folder…" = "Supprimer le dossier…";
 "Tags…" = "Étiquettes…";
+"Folder Glossary…" = "Glossaire du dossier…";
+"Glossary for “%@”" = "Glossaire de « %@ »";
+"One term per line or separated by commas. Used, before your Business Glossary, for meetings in this folder processed from now on. Like it, these terms go into the exported Markdown's header: keep confidential names in Sensitive Terms." = "Un terme par ligne ou séparés par des virgules. Utilisé, avant votre glossaire métier, pour les réunions de ce dossier traitées à partir de maintenant. Comme lui, ces termes vont dans l'en-tête du Markdown exporté : gardez les noms confidentiels dans les termes sensibles.";
 "Move To" = "Déplacer vers";
 "Meetings (No Folder)" = "Réunions (aucun dossier)";
 "New Folder…" = "Nouveau dossier…";

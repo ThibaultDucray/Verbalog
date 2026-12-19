@@ -154,6 +154,7 @@ struct Sidebar: View {
     @State private var tagFilter: Set<String> = []
     @State private var folderPrompt: FolderPrompt?
     @State private var tagging: SessionMeta?
+    @State private var glossaryFolder: FolderRef?
     @State private var dropTarget: String?
 
     private static let rootDropTarget = "\u{0}root"
@@ -229,6 +230,11 @@ struct Sidebar: View {
             TagEditor(sessionID: session.id)
                 .padding(20)
                 .frame(width: 360)
+        }
+        .sheet(item: $glossaryFolder) { ref in
+            FolderGlossaryEditor(folder: ref.name)
+                .padding(20)
+                .frame(width: 420)
         }
     }
 
@@ -387,6 +393,7 @@ struct Sidebar: View {
         } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
         .contextMenu {
             Button("Rename…") { folderPrompt = .rename(folder) }
+            Button("Folder Glossary…") { glossaryFolder = FolderRef(name: folder) }
             Button("Delete Folder…") { model.deleteFolder(folder) }
         }
     }
@@ -528,6 +535,44 @@ private struct JobBadge: View {
 }
 
 /// A meeting's tags: remove one, type a new one, or pick one already used elsewhere.
+struct FolderRef: Identifiable {
+    let name: String
+    var id: String { name }
+}
+
+/// Terms Whisper should know for the meetings of one folder, used before the global glossary.
+struct FolderGlossaryEditor: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let folder: String
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Glossary for “\(folder)”").font(.headline)
+            TextEditor(text: $text)
+                .font(.system(.callout, design: .monospaced))
+                .frame(height: 140)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
+            Text("One term per line or separated by commas. Used, before your Business Glossary, for meetings in this folder processed from now on. Like it, these terms go into the exported Markdown's header: keep confidential names in Sensitive Terms.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    model.setFolderGlossary(folder, text)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .onAppear { text = model.store.folderGlossary(folder) }
+    }
+}
+
 struct TagEditor: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
