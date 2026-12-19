@@ -227,6 +227,17 @@ public struct LiveSegment: Codable, Hashable, Identifiable, Sendable {
 public enum NoteKind: String, Sendable {
     case note, action, decision, question, speaker, `private`, bookmark
 
+    /// What to type before the text for this kind, as during the meeting.
+    public var prefix: String {
+        switch self {
+        case .action: "! "
+        case .decision: "# "
+        case .question: "? "
+        case .private: "~ "
+        default: ""
+        }
+    }
+
     public var title: String {
         switch self {
         case .note: L("Note")
@@ -323,6 +334,18 @@ public enum TimeFormat {
     public static func hms(_ seconds: Double) -> String {
         let total = Int(max(0, seconds))
         return String(format: "%02d:%02d:%02d", total / 3600, total % 3600 / 60, total % 60)
+    }
+
+    /// "1:02:03", "02:03" or "45" to seconds; nil if it isn't a time.
+    public static func seconds(from text: String) -> Double? {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+        guard (1...3).contains(parts.count) else { return nil }
+        var total = 0.0
+        for part in parts {
+            guard let value = Double(part), value >= 0 else { return nil }
+            total = total * 60 + value
+        }
+        return total
     }
 
     public static func minutes(_ seconds: Double) -> String {

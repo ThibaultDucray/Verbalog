@@ -291,7 +291,7 @@ struct Sidebar: View {
                 Button {
                     model.processAll()
                 } label: {
-                    Image(systemName: "play.circle")
+                    Image(systemName: "waveform.badge.magnifyingglass")
                 }
                 .buttonStyle(.borderless)
                 .help("Process all waiting meetings (\(waiting))")
@@ -494,8 +494,8 @@ struct SessionRow: View {
     private var badge: some View {
         if model.recorder.sessionID == session.id {
             Image(systemName: "record.circle.fill").foregroundStyle(.red)
-        } else if model.jobs[session.id] != nil {
-            ProgressView().controlSize(.mini)
+        } else if let job = model.jobs[session.id] {
+            JobBadge(job: job)
         } else {
             switch session.status {
             case .review: Image(systemName: "person.crop.circle.badge.questionmark").foregroundStyle(.orange)
@@ -508,6 +508,21 @@ struct SessionRow: View {
                         .help("Some speakers aren't named yet")
                 }
             }
+        }
+    }
+}
+
+/// Running or paused: observes the job, which the row itself doesn't.
+private struct JobBadge: View {
+    @ObservedObject var job: JobProgress
+
+    var body: some View {
+        if job.paused {
+            Image(systemName: "pause.circle.fill")
+                .foregroundStyle(.orange)
+                .help("Processing paused")
+        } else {
+            ProgressView().controlSize(.mini)
         }
     }
 }

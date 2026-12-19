@@ -195,6 +195,10 @@ Choose **New Meeting** (⌘N) and fill in the form. Only the meeting type really
 | **In Person** | Everyone is in the room | The mic only |
 | **Hybrid** | Some people in the room, others remote | The mic and the system audio |
 
+### Folder
+
+**Folder** files the meeting in one of your sidebar folders from the start. Leave it on **None (top level)** to sort it out later.
+
 ### Languages spoken
 
 Tick the languages people will actually speak: French, English, German, Dutch, Spanish, Italian or Portuguese. They start as set in **Default meeting languages** in Settings.
@@ -266,6 +270,8 @@ Plain, action, decision and question notes and bookmarks all appear in your expo
 
 A note still being typed when the meeting ends is kept.
 
+The main prefixes stay listed at the top of the notes column during the meeting; the **?** button next to **Notes** shows all of them, including the `/` commands.
+
 ### Naming speakers as you go
 
 This is the most reliable way to name people, because you know who's talking.
@@ -335,7 +341,7 @@ You can start a new meeting while another is being processed. Meetings are proce
 
 **Pause** frees the processor, for a call or a presentation, and **Resume** continues where processing stopped. While paused, the memory it uses stays taken, and the other meetings keep waiting in the queue. Quitting Verbalog stops a paused job like a running one.
 
-To process several recorded meetings in one go, for example at the end of the day, click the ▶︎ button next to **Meetings** in the sidebar, or choose **File › Process All Waiting Meetings**. They're processed one after another, oldest first.
+To process several recorded meetings in one go, for example at the end of the day, click the waveform-and-magnifier button next to **Meetings** in the sidebar (it only appears when meetings are waiting), or choose **File › Process All Waiting Meetings**. They're processed one after another, oldest first.
 
 **Cancel** stops processing and keeps the audio. The meeting then shows **Start Processing**, which you can use whenever you like. The same screen appears after a failure, or after a recording recovered from a crash.
 
@@ -420,6 +426,13 @@ Every correction immediately updates the exported Markdown and JSON files.
 ### Notes view
 
 This lists your notes in time order, including private ones. Speaker hints like `@Jim` aren't shown.
+
+Notes can be changed after the meeting, and new ones added:
+
+- **Edit or delete a note:** double-click it, or right-click it, here or where it appears in the transcript. Type it with the same prefixes as during the meeting (`!`, `#`, `?`, `~`); change its time to move it.
+- **Add a note:** **Add Note Here…** in a block's **…** menu or right-click menu places it right after that block. **Add Note…** at the bottom of the Notes view asks for the time.
+
+The exported files are updated at once, and **Undo** reverts the change. After processing, `@Jim` no longer names anyone: use **Name Speakers…** instead.
 
 ![The Notes view](screenshots/Verbalog%20-%203%20-%20notes.png)
 

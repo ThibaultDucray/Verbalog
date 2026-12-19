@@ -36,6 +36,7 @@ FR = {
     "The transcript has changed: try again.": "La transcription a changé : réessayez.",
     "This selection contains no words.": "Cette sélection ne contient aucun mot.",
     "Nothing to undo.": "Rien à annuler.",
+    "This note changed in the meantime: reopen the meeting.": "Cette note a changé entre-temps : rouvrez la réunion.",
     "Unknown edit: {op}": "Modification inconnue : {op}",
     "The Markdown file is missing: finish the review first.": "Le fichier Markdown est absent : terminez d'abord la vérification.",
     "Me": "Moi",

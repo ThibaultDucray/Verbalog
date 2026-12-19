@@ -33,6 +33,8 @@ struct MeetingForm: Equatable, Codable {
     var languages = ["fr", "en"]
     var micDevice: String?
     var systemSource: String?
+    /// Filed there from the start, which also picks up its glossary; nil at the root.
+    var folder: String?
 
     // Remembered between meetings: only the audio setup is reused, and languages come from Settings.
     private enum CodingKeys: String, CodingKey {
@@ -119,7 +121,8 @@ final class RecordingController: ObservableObject {
             participants: participants,
             languages: form.languages,
             micDevice: form.micDevice,
-            systemSource: form.systemSource
+            systemSource: form.systemSource,
+            folder: form.folder
         )
         let directory = model.store.directory(meta.id)
         let session = CaptureSession(configuration: .init(

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Thibault Ducray
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Corrections after processing: reattribute, rewrite or delete speech, with undo.
+"""Corrections after processing: reattribute, rewrite or delete speech, edit notes, with undo.
 
 Every edit regenerates the exports from the JSON, without transcribing again.
 Character offsets are Unicode code points in the turn's text.
@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from . import export, merge, naming, config
+from .notes import parse_note
 from .i18n import t
 from .session import Session, write_json_atomic
 
@@ -173,12 +174,55 @@ def _delete(doc: dict[str, Any], op: dict[str, Any]) -> None:
     del doc["turns"][_turn_index(doc, op)]
 
 
-OPERATIONS = {"assign": _assign, "set_text": _set_text, "delete": _delete}
+# Notes: typed with the same prefixes as during the meeting.
+
+def _find_note(doc: dict[str, Any], op: dict[str, Any]) -> int:
+    """By time, type and text: the app's view could be stale, and two notes can share a second."""
+    for index, note in enumerate(doc.get("notes", [])):
+        if abs(note["t"] - float(op["t"])) < 0.0005 and note["type"] == op["type"] and note.get("text", "") == op.get("old_text", ""):
+            return index
+    raise ValueError(t("This note changed in the meantime: reopen the meeting."))
+
+
+def _parsed_note(at: float, raw: str) -> dict[str, Any]:
+    note = parse_note(max(0.0, float(at)), raw, [], [])
+    if note.type == "speaker":
+        # Naming hints only work before processing; afterwards "@Jim" is just text.
+        return {"t": round(note.t, 3), "type": "note", "text": raw.strip()}
+    return {"t": round(note.t, 3), "type": note.type, "text": note.text}
+
+
+def _sort_notes(doc: dict[str, Any]) -> None:
+    doc["notes"].sort(key=lambda note: note["t"])
+
+
+def _note_add(doc: dict[str, Any], op: dict[str, Any]) -> None:
+    doc.setdefault("notes", []).append(_parsed_note(op["new_t"], op.get("text", "")))
+    _sort_notes(doc)
+
+
+def _note_set(doc: dict[str, Any], op: dict[str, Any]) -> None:
+    index = _find_note(doc, op)
+    doc["notes"][index] = _parsed_note(op.get("new_t", doc["notes"][index]["t"]), op.get("text", ""))
+    _sort_notes(doc)
+
+
+def _note_delete(doc: dict[str, Any], op: dict[str, Any]) -> None:
+    del doc["notes"][_find_note(doc, op)]
+
+
+OPERATIONS = {
+    "assign": _assign, "set_text": _set_text, "delete": _delete,
+    "note_add": _note_add, "note_set": _note_set, "note_delete": _note_delete,
+}
 
 
 def apply(session: Session, op: dict[str, Any]) -> dict[str, Any]:
     """op: {"op": "assign", "turn", "start", "label" | "name", "from"?, "to"?},
-    {"op": "set_text", "turn", "start", "text"}, {"op": "delete", "turn", "start"} or {"op": "undo"}."""
+    {"op": "set_text", "turn", "start", "text"}, {"op": "delete", "turn", "start"},
+    {"op": "note_add", "new_t", "text"}, {"op": "note_set", "t", "type", "old_text", "text", "new_t"?},
+    {"op": "note_delete", "t", "type", "old_text"} or {"op": "undo"}. Note text takes the meeting's
+    prefixes: "!" action, "#" decision, "?" question, "~" private, empty for a bookmark."""
     kind = op.get("op")
     if kind == "undo":
         return _undo(session)

@@ -28,6 +28,12 @@ struct NewMeetingView: View {
                     .font(.title3)
                 MeetingTypePicker(mode: $form.mode)
                 LanguagesPicker(title: "Languages spoken", languages: $form.languages)
+                Picker("Folder", selection: $form.folder) {
+                    Text("None (top level)").tag(String?.none)
+                    ForEach(model.folders, id: \.self) { folder in
+                        Text(folder).tag(String?.some(folder))
+                    }
+                }
             } footer: {
                 LanguagesHint()
             }

@@ -34,6 +34,7 @@ struct MeetingDetailView: View {
     @State private var editingTags = false
     @State private var folderPrompt: FolderPrompt?
     @State private var naming = false
+    @State private var noteDraft: NoteDraft?
 
     private struct NewSpeakerRequest {
         let turn: Turn
@@ -81,6 +82,9 @@ struct MeetingDetailView: View {
         .folderPrompt($folderPrompt, model: model)
         .onDisappear { player.stop() }
         .onChange(of: audioTracks) { player.stop() }
+        .sheet(item: $noteDraft) { draft in
+            NoteEditorSheet(draft: draft, duration: transcript?.duration ?? 0, onSave: saveNote, onDelete: deleteNote)
+        }
         .sheet(isPresented: $naming, onDismiss: load) {
             ReviewView(session: session, onClose: { naming = false })
                 .environmentObject(model)
@@ -179,6 +183,19 @@ struct MeetingDetailView: View {
             load()
             editBusy = false
         }
+    }
+
+    private func saveNote(_ draft: NoteDraft) {
+        if let original = draft.original {
+            edit(["op": "note_set", "t": original.t, "type": original.type, "old_text": original.text, "text": draft.text, "new_t": draft.time])
+        } else {
+            edit(["op": "note_add", "new_t": draft.time, "text": draft.text])
+        }
+    }
+
+    private func deleteNote(_ draft: NoteDraft) {
+        guard let original = draft.original else { return }
+        edit(["op": "note_delete", "t": original.t, "type": original.type, "old_text": original.text])
     }
 
     private func editTurn(_ kind: String, _ turn: Turn, _ fields: [String: Any] = [:]) {
@@ -419,7 +436,10 @@ struct MeetingDetailView: View {
                         newSpeakerRequest = NewSpeakerRequest(turn: turn, selection: selection)
                     },
                     onSetText: { turn, text in editTurn("set_text", turn, ["text": text]) },
-                    onDelete: { turn in editTurn("delete", turn) }
+                    onDelete: { turn in editTurn("delete", turn) },
+                    onAddNote: { turn in noteDraft = .adding(at: turn.start) },
+                    onEditNote: { note in noteDraft = .editing(note) },
+                    onDeleteNote: { note in deleteNote(.editing(note)) }
                 )
             } else {
                 ContentUnavailableView("Transcript unreadable", systemImage: "doc.questionmark")
@@ -435,12 +455,30 @@ struct MeetingDetailView: View {
         let notes = (transcript?.notes ?? []).filter { $0.kind != .speaker }
         return Group {
             if notes.isEmpty {
-                ContentUnavailableView("No notes", systemImage: "note.text")
+                ContentUnavailableView("No notes", systemImage: "note.text",
+                                       description: Text("Add one here, or with Add Note Here… on a block of the transcript."))
             } else {
                 List(notes) { note in
                     NoteRow(t: note.t, kind: note.kind, text: note.text)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { noteDraft = .editing(note) }
+                        .contextMenu {
+                            Button("Edit Note…") { noteDraft = .editing(note) }
+                            Button("Delete Note", role: .destructive) { deleteNote(.editing(note)) }
+                        }
+                        .help("Double-click to edit")
                 }
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                NoteSyntaxLegend(compact: true)
+                Spacer()
+                Button("Add Note…", systemImage: "plus") { noteDraft = .adding(at: 0) }
+                    .disabled(editBusy || transcript == nil)
+            }
+            .padding(10)
+            .background(.bar)
         }
     }
 
@@ -492,6 +530,9 @@ private struct TranscriptList: View {
     let onNewSpeaker: (Turn, (from: Int, to: Int)?) -> Void
     let onSetText: (Turn, String) -> Void
     let onDelete: (Turn) -> Void
+    let onAddNote: (Turn) -> Void
+    let onEditNote: (TranscriptNote) -> Void
+    let onDeleteNote: (TranscriptNote) -> Void
 
     @State private var textDraft = ""
 
@@ -579,6 +620,7 @@ private struct TranscriptList: View {
                 Spacer()
                 Menu {
                     Button("Edit Text…") { beginEditing(turn) }
+                    Button("Add Note Here…") { onAddNote(turn) }
                     Button("Rename This Speaker…") { onRename(turn.label) }
                     Button("Copy") {
                         NSPasteboard.general.clearContents()
@@ -644,6 +686,7 @@ private struct TranscriptList: View {
         copy.isEnabled = selection.length > 0
         menu.addItem(copy)
         menu.addItem(ClosureMenuItem(L("Edit Text…")) { beginEditing(turn) })
+        menu.addItem(ClosureMenuItem(L("Add Note Here…")) { onAddNote(turn) })
         menu.addItem(ClosureMenuItem(L("Rename This Speaker…")) { onRename(turn.label) })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(L("Delete Block")) { onDelete(turn) })
@@ -668,7 +711,13 @@ private struct TranscriptList: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(note.kind.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
-            .help(note.kind == .private ? "Private note: left out of exports and of what's sent to the LLM" : "")
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { onEditNote(note) }
+            .contextMenu {
+                Button("Edit Note…") { onEditNote(note) }
+                Button("Delete Note", role: .destructive) { onDeleteNote(note) }
+            }
+            .help(note.kind == .private ? "Private note: left out of exports and of what's sent to the LLM. Double-click to edit." : "Double-click to edit")
     }
 }
 

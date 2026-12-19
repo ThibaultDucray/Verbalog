@@ -162,3 +162,33 @@ def test_processing_again_clears_undo(session):
     with pytest.raises(FileNotFoundError):  # no audio in this fixture: stops right after the reset
         pipeline.process(session, transcriber=object(), diarizer=object())
     assert edit._undo_files(session) == []
+
+
+def md_of(s):
+    return open(Session.load(s.id).data["outputs"]["md"], encoding="utf-8").read()
+
+
+def test_notes_can_be_added_edited_moved_and_deleted_after_export(session):
+    edit.apply(session, {"op": "note_add", "new_t": 20.0, "text": "! Send the budget"})
+    edit.apply(session, {"op": "note_add", "new_t": 1.0, "text": "Check the figures"})
+    assert [(n["t"], n["type"], n["text"]) for n in doc_of(session)["notes"]] == [
+        (1.0, "note", "Check the figures"), (20.0, "action", "Send the budget"),
+    ]
+    assert "ACTION [00:00:20] Send the budget" in md_of(session)
+
+    edit.apply(session, {"op": "note_set", "t": 20.0, "type": "action", "old_text": "Send the budget", "text": "# Budget approved", "new_t": 0.5})
+    notes = doc_of(session)["notes"]
+    assert notes[0] == {"t": 0.5, "type": "decision", "text": "Budget approved"}
+    assert "Send the budget" not in md_of(session)
+
+    edit.apply(session, {"op": "note_delete", "t": 1.0, "type": "note", "old_text": "Check the figures"})
+    assert len(doc_of(session)["notes"]) == 1
+    edit.apply(session, {"op": "undo"})
+    assert len(doc_of(session)["notes"]) == 2
+
+
+def test_name_hint_after_export_is_plain_text_and_stale_note_is_refused(session):
+    edit.apply(session, {"op": "note_add", "new_t": 3.0, "text": "@Jim"})
+    assert doc_of(session)["notes"] == [{"t": 3.0, "type": "note", "text": "@Jim"}]
+    with pytest.raises(ValueError):
+        edit.apply(session, {"op": "note_delete", "t": 3.0, "type": "note", "old_text": "someone else's"})

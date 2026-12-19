@@ -8,6 +8,7 @@ struct RecordingView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var recorder: RecordingController
     @FocusState private var inputFocused: Bool
+    @State private var showsLegend = false
     @State private var editingTitle = false
     @State private var titleDraft = ""
 
@@ -235,7 +236,27 @@ struct RecordingView: View {
 
     private var notesColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Notes").font(.headline).padding(12)
+            HStack {
+                Text("Notes").font(.headline)
+                Spacer()
+                Button {
+                    showsLegend.toggle()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                }
+                .buttonStyle(.borderless)
+                .help("All the note shortcuts")
+                .popover(isPresented: $showsLegend, arrowEdge: .bottom) {
+                    legend.padding(14).frame(width: 420)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            // Always in sight: the prefixes are easy to forget mid-meeting.
+            NoteSyntaxLegend(compact: true, includesNaming: true)
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 8)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
