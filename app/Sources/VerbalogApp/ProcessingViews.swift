@@ -126,6 +126,7 @@ struct PendingView: View {
 /// The live transcript and notes of a meeting waiting to be processed, editable as during
 /// the meeting: processing uses the notes, names and word fixes made here.
 private struct PendingWorkspace: View {
+    @EnvironmentObject private var model: AppModel
     let session: SessionMeta
     @StateObject private var notes: MeetingNotes
     private let live: [LiveSegment]
@@ -155,6 +156,8 @@ private struct PendingWorkspace: View {
                         canName: { $0.track != "mic" || session.mode != .visio },
                         participants: session.participants ?? [], duration: duration
                     )
+                    .frame(maxHeight: .infinity)
+                    AskPanel(book: model.questions, sessionID: session.id)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

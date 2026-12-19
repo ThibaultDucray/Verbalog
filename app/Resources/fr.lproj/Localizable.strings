@@ -343,7 +343,7 @@
 "Your headset's microphone stopped working with the call: Verbalog now records your voice with the Mac's microphone." = "Le micro de votre casque ne fonctionne plus avec l'appel : Verbalog enregistre désormais votre voix avec le micro du Mac.";
 "Title, meeting type, languages, number and names of participants: processing uses them" = "Titre, type de réunion, langues, nombre et noms des participants : le traitement les utilise";
 "Turn off to record several meetings in a row and process them later: each one waits on its page, with Start Processing." = "Désactivez pour enregistrer plusieurs réunions d'affilée et les traiter plus tard : chacune attend sur sa page, avec Lancer le traitement.";
-"Unknown command: %@. Available: /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details." = "Commande inconnue : %@. Disponibles : /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details.";
+"Unknown command: %@. Available: /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details, /ask." = "Commande inconnue : %@. Disponibles : /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details, /ask.";
 "Verbalog keeps trying to reconnect it. If it doesn't come back, end this meeting and start a new one, choosing your headset as the microphone." = "Verbalog continue d'essayer de le reconnecter. S'il ne revient pas, terminez cette réunion et lancez-en une nouvelle en choisissant votre casque comme micro.";
 "Waiting for the other meetings to be processed…" = "En attente du traitement des autres réunions…";
 "Your mic isn't recording anything: your voice is missing." = "Votre micro n'enregistre rien : votre voix manque.";
@@ -492,3 +492,21 @@
 "No provisional transcript for this meeting." = "Pas de transcription provisoire pour cette réunion.";
 "No notes yet." = "Pas encore de notes.";
 "Notes" = "Notes";
+
+/* Questions during a meeting */
+"Ask about this meeting…" = "Une question sur cette réunion…";
+"Ask %@ about this meeting…" = "Une question à %@ sur cette réunion…";
+"Ask in %@ Instead" = "Demander plutôt dans %@";
+"Website" = "Site";
+"Clear Questions" = "Effacer les questions";
+"Website and more" = "Site et plus";
+"Names are masked." = "Les noms sont masqués.";
+"Names are sent as they are." = "Les noms sont envoyés tels quels.";
+"Claude answers here from the transcript so far and your notes, private ones excepted, through your API key. %@ Answers aren't saved." = "Claude répond ici à partir de la transcription jusqu'ici et de vos notes, sauf les privées, avec votre clé API. %@ Les réponses ne sont pas enregistrées.";
+"Return copies your question with the transcript so far and your notes, private ones excepted, and opens %@: paste with ⌘V. %@" = "Entrée copie votre question avec la transcription jusqu'ici et vos notes, sauf les privées, et ouvre %@ : collez avec ⌘V. %@";
+"Copied, and %@ opened: paste with ⌘V." = "Copié, et %@ ouvert : collez avec ⌘V.";
+"In the answer:" = "Dans la réponse :";
+"Reading the meeting…" = "Lecture de la réunion…";
+"Stopped." = "Arrêté.";
+"Copy Answer" = "Copier la réponse";
+"ask a question about the meeting so far: opens Claude to paste it, or answers here with an API key" = "poser une question sur la réunion jusqu'ici : ouvre Claude pour la coller, ou répond ici avec une clé API";

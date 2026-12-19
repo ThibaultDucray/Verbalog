@@ -11,19 +11,6 @@ struct TransferSheet: View {
     @Environment(\.dismiss) private var dismiss
     let session: SessionMeta
 
-    private struct Destination: Identifiable {
-        let name: String
-        let url: String
-        var id: String { name }
-    }
-
-    private static let destinations = [
-        Destination(name: "Claude", url: "https://claude.ai/new"),
-        Destination(name: "ChatGPT", url: "https://chatgpt.com/"),
-        Destination(name: "Gemini", url: "https://gemini.google.com/app"),
-        Destination(name: "Mistral", url: "https://chat.mistral.ai/chat"),
-    ]
-
     @AppStorage("customLLMName") private var customName = ""
     @AppStorage("customLLMURL") private var customURL = ""
 
@@ -183,12 +170,8 @@ struct TransferSheet: View {
         }
     }
 
-    private var allDestinations: [Destination] {
-        var list = Self.destinations
-        if !customName.isEmpty, URL(string: customURL)?.scheme != nil {
-            list.append(Destination(name: customName, url: customURL))
-        }
-        return list
+    private var allDestinations: [LLMDestination] {
+        LLMDestination.all(customName: customName, customURL: customURL)
     }
 
     private func prepare() {
@@ -225,7 +208,7 @@ struct TransferSheet: View {
         model.sweepAudio(copied: session.id)
     }
 
-    private func open(_ destination: Destination) {
+    private func open(_ destination: LLMDestination) {
         guard let url = URL(string: destination.url) else { return }
         model.copyToClipboard(payload)
         notice = L("Copied: paste with ⌘V into \(destination.name), then come back here with the response.")

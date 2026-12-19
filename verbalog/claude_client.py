@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Thibault Ducray
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Claude API mode: `verbalog summarize`."""
+"""Claude API calls: `verbalog summarize` and `verbalog ask`."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from .events import Emit
 from .i18n import t
@@ -21,6 +21,23 @@ class SummaryError(RuntimeError):
 
 
 def summarize_text(system_prompt: str, transcript: str, cfg: dict[str, Any], emit: Emit) -> str:
+    messages = [{"role": "user", "content": f"<transcription>\n{transcript}\n</transcription>"}]
+    text, truncated = stream_reply(system_prompt, messages, cfg, emit, max_tokens=64000, effort="high")
+    if truncated:
+        emit("warning", message=t("The summary reached the maximum length and may be cut off."))
+    return text
+
+
+def stream_reply(
+    system_prompt: str,
+    messages: list[dict[str, Any]],
+    cfg: dict[str, Any],
+    emit: Emit,
+    max_tokens: int,
+    effort: str,
+    on_text: Callable[[str], None] | None = None,
+) -> tuple[str, bool]:
+    """The reply's text, streamed to `on_text` (default: "delta" events), and whether it was cut off."""
     import anthropic
 
     api_key = get_secret("anthropic-api-key")
@@ -38,15 +55,18 @@ def summarize_text(system_prompt: str, transcript: str, cfg: dict[str, Any], emi
         # Streaming: a long meeting can take minutes, which a plain request would time out on.
         with client.beta.messages.stream(
             model=model,
-            max_tokens=64000,
+            max_tokens=max_tokens,
             thinking={"type": "adaptive"},
-            output_config={"effort": "high"},
+            output_config={"effort": effort},
             system=system_prompt,
-            messages=[{"role": "user", "content": f"<transcription>\n{transcript}\n</transcription>"}],
+            messages=messages,
             **extra,
         ) as stream:
             for delta in stream.text_stream:
-                emit("delta", text=delta)
+                if on_text:
+                    on_text(delta)
+                else:
+                    emit("delta", text=delta)
             final = stream.get_final_message()
     except anthropic.AuthenticationError as exc:
         raise SummaryError(t("Anthropic API key rejected.")) from exc
@@ -64,6 +84,4 @@ def summarize_text(system_prompt: str, transcript: str, cfg: dict[str, Any], emi
     text = "".join(block.text for block in final.content if block.type == "text").strip()
     if not text:
         raise SummaryError(t("Empty response from the model."))
-    if final.stop_reason == "max_tokens":
-        emit("warning", message=t("The summary reached the maximum length and may be cut off."))
-    return text
+    return text, final.stop_reason == "max_tokens"

@@ -1,6 +1,6 @@
 # Privacy notice
 
-*Last updated: 13 November 2026, for Verbalog 0.4.2.*
+*Last updated: 19 December 2026.*
 
 Verbalog records meetings, so it handles some of the most sensitive data there is: voices, conversations, names. This notice says exactly what the app stores, where, for how long, and what can leave your Mac.
 
@@ -8,7 +8,7 @@ Verbalog records meetings, so it handles some of the most sensitive data there i
 
 - **The developer collects nothing.** No account, no analytics, no telemetry, no crash reporting, no advertising, no update check. Verbalog doesn't know who uses it, how often, or for what.
 - **Verbalog stores a lot, but only on your Mac:** audio while a meeting is processed, transcripts, notes, speaker names, and voiceprints if you create them.
-- **Text leaves your Mac only when you send it**, to the LLM or tool of your choice, after you've seen it, with names pseudonymized by default.
+- **Text leaves your Mac only when you send it**, with names pseudonymized by default: a meeting, to the LLM or tool of your choice, after you've seen it; or a question you ask about a meeting, copied for you to paste, or sent to Claude if you add your own API key.
 - **You control deletion:** by default, audio is deleted as soon as each meeting is validated, or later if you choose, and everything else can be deleted from the app or by hand.
 
 ## What the developer receives
@@ -72,6 +72,7 @@ A voiceprint lets Verbalog recognize someone's voice in later meetings. It's opt
 | First launch, and updates that need new packages | Standard download requests | The Python Package Index and GitHub, to install Python and its packages |
 | Downloading the models, once | Standard download requests, and your Hugging Face token for the speaker separation model | Hugging Face |
 | **Only when you choose to send a meeting to an LLM** | Exactly the text shown in the preview: your prompt, then the meeting's title, date, participants, transcript and exported notes, pseudonymized by default. Never your private notes, voiceprints or the audio | The provider you pick: copied for you to paste, opened in your browser (Claude, ChatGPT, Gemini, Mistral, or your own site), or sent to Anthropic's API with your own key |
+| **Only when you ask a question about a meeting** | Your question, with the meeting's title, expected participants, transcript so far and notes, pseudonymized if that's your default. Never your private notes, voiceprints or the audio. By default it's copied for you to paste into the website you chose, which opens in your browser. With your own Anthropic API key, it's sent when you press Return, with no preview, along with earlier questions and answers from that meeting. Questions and answers are kept in memory only, until you quit | The website you pick, or Anthropic's API with your own key |
 | Links you click | Nothing from the app; your browser opens the page | GitHub (the manual), Stripe (support), the LLM site |
 
 Nothing else. Recording, transcription, speaker separation, voice recognition and pseudonymization run on your Mac. Processing runs with Hugging Face offline mode on and pyannote's usage statistics turned off, so the libraries Verbalog relies on don't report anything either.

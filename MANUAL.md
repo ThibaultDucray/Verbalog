@@ -1,6 +1,6 @@
 # Verbalog User Manual
 
-Verbalog records your meetings on your Mac, transcribes them, works out who said what, and lets you correct the result. Audio never leaves the Mac. Text only leaves if you choose to send it to an LLM, and you see exactly what would be sent first.
+Verbalog records your meetings on your Mac, transcribes them, works out who said what, and lets you correct the result. Audio never leaves the Mac. Text only leaves if you choose to send it to an LLM: you see exactly what will be sent first, except for questions answered through your own API key, which are sent when you press Return.
 
 **How it works:**
 
@@ -262,6 +262,20 @@ A word fix applies to the whole meeting. The final transcript is transcribed aga
 
 You can turn it off in Settings. It's also skipped if its model isn't downloaded. Neither affects the final transcript.
 
+### Asking questions about the meeting
+
+Under the live column, type a question and press Return, for example *What did they say about the budget?* or *Which actions have been agreed so far?*. You can also type `/ask` and your question in the note field.
+
+Verbalog copies your question together with the meeting so far, and opens Claude in your browser. Paste with **⌘V** and send: the answer comes from your own Claude account, at no extra cost if you have a plan. Choose another website (ChatGPT, Gemini, Mistral or your own, set up in the summary window) under the **…** menu.
+
+- **What's copied:** the meeting title, the expected participants, the live transcript so far with your word fixes, and your notes, **never your private notes** (`~`). Nothing leaves the Mac until you paste it.
+- **Names are masked** if **Pseudonymize by default** is on in Settings › Privacy. The answer then says `PERSONNE_1` instead of a name: the table under your question says who is who. That table stays on your Mac.
+- **Answers are only as good as the live transcript**: it's rough and doesn't know who's speaking. Your `@Name` hints help.
+- **With an Anthropic API key** (Settings › LLM, billed by Anthropic separately from any Claude plan), Claude answers right in Verbalog instead, with real names restored and follow-up questions. **There's no preview** then: pressing Return sends. **Ask in Claude Instead** in the **…** menu still copies instead.
+- **Questions aren't saved.** They stay until you quit Verbalog or choose **Clear Questions**, and never become notes or appear in the export.
+
+The same field appears under the provisional transcript of a meeting waiting to be processed.
+
 ### Taking notes
 
 Type in the note field and press Return. The note is timestamped at your **first keystroke**, so it lines up with the moment you reacted to, not the moment you finished typing.
@@ -318,6 +332,7 @@ Type these in the note field:
 | `/title New title` | Rename the meeting |
 | `/participants Sophie, Marc` | Replace the expected participants |
 | `/details` | Open the meeting details: type, languages, counts and names |
+| `/ask Who agreed to the date?` | Ask about the meeting so far: see [Asking questions about the meeting](#asking-questions-about-the-meeting) |
 
 Paused time becomes silence, so the timeline stays aligned with your notes.
 
@@ -795,6 +810,7 @@ From a copy of the source code, run `.venv/bin/python -m verbalog <command>` in 
 | `retitle <id> <title>` | Rename a meeting |
 | `prepare <id>` | Print what would be sent to an LLM |
 | `summarize <id>` | Summarize through the Claude API |
+| `ask <id>` | Answer a question about the meeting so far through the Claude API, read as JSON on stdin: `{"question": "…"}`. `--prepare` only returns the text to paste into a website, and the aliases it uses |
 | `save-summary <id>` | Save a summary read from standard input |
 | `live <id>` | Run the live preview on a meeting |
 | `enroll` | Manage voiceprints: `--list`, `--delete <name>`, or `--name`, `--wav` with `--self` or `--consent` |

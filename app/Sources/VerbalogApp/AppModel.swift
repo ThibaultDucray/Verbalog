@@ -39,6 +39,7 @@ final class AppModel: ObservableObject {
     let store = SessionStore()
     let recorder = RecordingController()
     let support = SupportModel()
+    let questions = QuestionBook()
 
     @Published var sessions: [SessionMeta] = []
     /// The sidebar's folders, empty ones included.

@@ -275,8 +275,19 @@ final class RecordingController: ObservableObject {
             setParticipants(argument)
         case "/details", "/participants", "/languages", "/type":
             showDetails()
+        case "/ask" where !argument.isEmpty:
+            if let model, let sessionID {
+                if model.hasSecret(.anthropicKey) {
+                    model.questions.ask(argument, sessionID: sessionID, model: model)
+                } else {
+                    let defaults = UserDefaults.standard
+                    let sites = LLMDestination.all(customName: defaults.string(forKey: "customLLMName") ?? "", customURL: defaults.string(forKey: "customLLMURL") ?? "")
+                    let site = sites.first { $0.name == defaults.string(forKey: "askDestination") } ?? sites[0]
+                    model.questions.send(argument, sessionID: sessionID, to: site, model: model)
+                }
+            }
         default:
-            warnings.append(L("Unknown command: \(parts[0]). Available: /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details."))
+            warnings.append(L("Unknown command: \(parts[0]). Available: /stop, /pause, /resume, /mute, /unmute, /title, /participants, /details, /ask."))
         }
     }
 

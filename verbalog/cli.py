@@ -109,6 +109,15 @@ def cmd_save_summary(args) -> Any:
     return pipeline.save_summary(_load(args.session), sys.stdin.read(), not args.no_reidentify)
 
 
+def cmd_ask(args) -> Any:
+    from . import ask
+
+    request = json.loads(sys.stdin.read() or "{}")
+    if args.prepare:
+        return ask.prepare(_load(args.session), request, _pseudonym_choice(args))
+    return ask.ask(_load(args.session), request, emit, _pseudonym_choice(args))
+
+
 def cmd_live(args) -> Any:
     from . import config, live
 
@@ -194,6 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
     command("prepare", cmd_prepare, session_arg, *pseudo)
     command("summarize", cmd_summarize, session_arg, *pseudo)
     command("save-summary", cmd_save_summary, session_arg, (["--no-reidentify"], {"action": "store_true"}))
+    command("ask", cmd_ask, session_arg, *pseudo, (["--prepare"], {"action": "store_true", "help": "only return the text it would send"}))
     command("live", cmd_live, session_arg)
     command(
         "enroll", cmd_enroll,

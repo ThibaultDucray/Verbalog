@@ -1,0 +1,315 @@
+// SPDX-FileCopyrightText: 2026 Thibault Ducray
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import AppKit
+import SwiftUI
+import VerbalogCore
+
+/// LLM websites the text can be pasted into: the built-in ones, then the user's own.
+struct LLMDestination: Identifiable, Hashable {
+    let name: String
+    let url: String
+    var id: String { name }
+
+    static let builtIn = [
+        LLMDestination(name: "Claude", url: "https://claude.ai/new"),
+        LLMDestination(name: "ChatGPT", url: "https://chatgpt.com/"),
+        LLMDestination(name: "Gemini", url: "https://gemini.google.com/app"),
+        LLMDestination(name: "Mistral", url: "https://chat.mistral.ai/chat"),
+    ]
+
+    /// customName and customURL are the "customLLMName" and "customLLMURL" settings.
+    static func all(customName: String, customURL: String) -> [LLMDestination] {
+        var list = builtIn
+        if !customName.isEmpty, URL(string: customURL)?.scheme != nil {
+            list.append(LLMDestination(name: customName, url: customURL))
+        }
+        return list
+    }
+}
+
+/// A question asked about a meeting: sent to a website for the user to paste, or, with an API
+/// key, answered by Claude right here.
+struct MeetingQuestion: Identifiable {
+    enum State: Equatable {
+        case running, done, stopped
+        case failed(String)
+        /// Copied with the meeting and opened in that website.
+        case copied(String)
+    }
+
+    let id = UUID()
+    let question: String
+    var answer = ""
+    var state = State.running
+    /// What each alias in the copied text stands for. Shown here only, never sent.
+    var aliases: [(alias: String, name: String)] = []
+}
+
+/// Questions per meeting. In memory only: they last until Verbalog quits, are never written to
+/// disk and never become notes.
+@MainActor
+final class QuestionBook: ObservableObject {
+    @Published private var bySession: [String: [MeetingQuestion]] = [:]
+    private var tasks: [String: Task<Void, Never>] = [:]
+
+    func items(_ sessionID: String) -> [MeetingQuestion] { bySession[sessionID] ?? [] }
+
+    func isRunning(_ sessionID: String) -> Bool { tasks[sessionID] != nil }
+
+    /// Copies the question with the meeting so far, masked as configured, then opens the website.
+    func send(_ question: String, sessionID: String, to destination: LLMDestination, model: AppModel) {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !isRunning(sessionID), let url = URL(string: destination.url) else { return }
+        let item = MeetingQuestion(question: question)
+        bySession[sessionID, default: []].append(item)
+        let itemID = item.id
+        let backend = model.backend
+        let request = Self.json(["question": question])
+        tasks[sessionID] = Task {
+            do {
+                let result = try await backend.run(["ask", sessionID, "--prepare"], stdin: request)
+                guard let payload = result["payload"] as? String else { throw CancellationError() }
+                model.copyToClipboard(payload)
+                NSWorkspace.shared.open(url)
+                let aliases = (result["aliases"] as? [[String: Any]] ?? []).compactMap { entry -> (String, String)? in
+                    guard let alias = entry["alias"] as? String, let name = entry["name"] as? String else { return nil }
+                    return (alias, name)
+                }
+                update(sessionID, itemID) {
+                    $0.aliases = aliases
+                    $0.state = .copied(destination.name)
+                }
+            } catch is CancellationError {
+                update(sessionID, itemID) { $0.state = .stopped }
+            } catch {
+                update(sessionID, itemID) { $0.state = .failed(error.localizedDescription) }
+            }
+            tasks[sessionID] = nil
+        }
+    }
+
+    /// Answered here by Claude, through the user's own API key.
+    func ask(_ question: String, sessionID: String, model: AppModel) {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !isRunning(sessionID) else { return }
+        // Earlier answers, for follow-up questions ("and who agreed?").
+        let history = items(sessionID).filter { $0.state == .done }.map { ["question": $0.question, "answer": $0.answer] }
+        let item = MeetingQuestion(question: question)
+        bySession[sessionID, default: []].append(item)
+        let itemID = item.id
+        let request = Self.json(["question": question, "history": history])
+        let backend = model.backend
+        tasks[sessionID] = Task {
+            do {
+                let result = try await backend.run(["ask", sessionID], stdin: request) { event in
+                    guard event.name == "delta", let text = event.fields["text"] as? String else { return }
+                    Task { @MainActor in self.update(sessionID, itemID) { $0.answer += text } }
+                }
+                let answer = result["answer"] as? String
+                update(sessionID, itemID) {
+                    if let answer { $0.answer = answer }
+                    $0.state = .done
+                }
+            } catch is CancellationError {
+                update(sessionID, itemID) { $0.state = .stopped }
+            } catch {
+                update(sessionID, itemID) { $0.state = Task.isCancelled ? .stopped : .failed(error.localizedDescription) }
+            }
+            tasks[sessionID] = nil
+        }
+    }
+
+    func stop(_ sessionID: String) {
+        tasks[sessionID]?.cancel()
+    }
+
+    func clear(_ sessionID: String) {
+        stop(sessionID)
+        bySession[sessionID] = nil
+    }
+
+    private func update(_ sessionID: String, _ itemID: UUID, _ change: (inout MeetingQuestion) -> Void) {
+        guard let index = bySession[sessionID]?.firstIndex(where: { $0.id == itemID }) else { return }
+        change(&bySession[sessionID]![index])
+    }
+
+    private static func json(_ value: [String: Any]) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: value)) ?? Data("{}".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// The question field under a live transcript, with earlier questions above it.
+struct AskPanel: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var book: QuestionBook
+    let sessionID: String
+    @State private var draft = ""
+    @AppStorage("askDestination") private var destinationName = "Claude"
+    @AppStorage("customLLMName") private var customName = ""
+    @AppStorage("customLLMURL") private var customURL = ""
+
+    private var items: [MeetingQuestion] { book.items(sessionID) }
+    private var running: Bool { book.isRunning(sessionID) }
+    private var masked: Bool { model.configValue("privacy", "pseudonymize", default: true) }
+    private var hasKey: Bool { model.hasSecret(.anthropicKey) }
+    private var destinations: [LLMDestination] { LLMDestination.all(customName: customName, customURL: customURL) }
+    private var destination: LLMDestination { destinations.first { $0.name == destinationName } ?? LLMDestination.builtIn[0] }
+    private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            if !items.isEmpty {
+                questions
+                Divider()
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").foregroundStyle(.secondary).frame(width: 18)
+                TextField(hasKey ? "Ask about this meeting…" : "Ask \(destination.name) about this meeting…", text: $draft)
+                    .textFieldStyle(.plain)
+                    .onSubmit(submit)
+                    .disabled(running)
+                if running {
+                    ProgressView().controlSize(.small)
+                    Button("Stop", systemImage: "stop.fill") { book.stop(sessionID) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Stop")
+                }
+                Menu {
+                    if hasKey {
+                        Button("Ask in \(destination.name) Instead") { submit(viaWebsite: true) }
+                            .disabled(!hasDraft)
+                    }
+                    Picker("Website", selection: $destinationName) {
+                        ForEach(destinations) { Text($0.name).tag($0.name) }
+                    }
+                    Divider()
+                    Button("Clear Questions") { book.clear(sessionID) }
+                        .disabled(items.isEmpty)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Website and more")
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            // A line limit, not fixedSize: a text free to grow made the whole window's minimum
+            // height explode in a narrow column, and the window then drew nothing.
+            Text(footer)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(3)
+                .help(footer)
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 10)
+        }
+    }
+
+    private var footer: String {
+        let names = masked ? L("Names are masked.") : L("Names are sent as they are.")
+        if hasKey {
+            return L("Claude answers here from the transcript so far and your notes, private ones excepted, through your API key. \(names) Answers aren't saved.")
+        }
+        return L("Return copies your question with the transcript so far and your notes, private ones excepted, and opens \(destination.name): paste with ⌘V. \(names)")
+    }
+
+    private var questions: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(items) { item in
+                        QuestionRow(item: item).id(item.id)
+                    }
+                }
+                .padding(12)
+            }
+            .frame(minHeight: 90, maxHeight: 260)
+            .onChange(of: items.count) { scrollToEnd(proxy) }
+            .onChange(of: items.last?.answer) { scrollToEnd(proxy) }
+            .onAppear { scrollToEnd(proxy) }
+        }
+    }
+
+    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+        if let last = items.last { proxy.scrollTo(last.id, anchor: .bottom) }
+    }
+
+    private func submit() { submit(viaWebsite: !hasKey) }
+
+    private func submit(viaWebsite: Bool) {
+        let question = draft
+        guard !question.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        draft = ""
+        if viaWebsite {
+            book.send(question, sessionID: sessionID, to: destination, model: model)
+        } else {
+            book.ask(question, sessionID: sessionID, model: model)
+        }
+    }
+}
+
+private struct QuestionRow: View {
+    let item: MeetingQuestion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(item.question)
+                .font(.callout.weight(.semibold))
+                .textSelection(.enabled)
+            if !item.answer.isEmpty {
+                MarkdownText(text: item.answer).font(.callout)
+            } else if item.state == .running {
+                Text("Reading the meeting…").font(.callout).foregroundStyle(.secondary)
+            }
+            switch item.state {
+            case .copied(let site):
+                Label("Copied, and \(site) opened: paste with ⌘V.", systemImage: "doc.on.clipboard")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if !item.aliases.isEmpty {
+                    aliasTable
+                }
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            case .stopped:
+                Text("Stopped.").font(.caption).foregroundStyle(.secondary)
+            case .running, .done:
+                EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contextMenu {
+            Button("Copy Answer") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.answer, forType: .string)
+            }
+            .disabled(item.answer.isEmpty)
+        }
+    }
+
+    /// For reading the website's answer: it only knows the aliases.
+    private var aliasTable: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("In the answer:").font(.caption).foregroundStyle(.secondary)
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
+                ForEach(item.aliases, id: \.alias) { entry in
+                    GridRow {
+                        Text(entry.alias).font(.system(.caption, design: .monospaced))
+                        Text(entry.name).font(.caption)
+                    }
+                }
+            }
+            .textSelection(.enabled)
+        }
+        .padding(.leading, 18)
+    }
+}

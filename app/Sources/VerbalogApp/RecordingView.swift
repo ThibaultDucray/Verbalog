@@ -236,6 +236,10 @@ struct RecordingView: View {
                 canName: { $0.track != "mic" || meta?.mode != .visio },
                 participants: meta?.participants ?? [], duration: recorder.elapsed
             )
+            .frame(maxHeight: .infinity)
+            if let id = recorder.sessionID {
+                AskPanel(book: model.questions, sessionID: id)
+            }
         }
     }
 
@@ -295,6 +299,7 @@ struct RecordingView: View {
                 legendRow("@Jim", "the person speaking is Jim")
                 legendRow("@Jim+", "the next person to speak is Jim")
                 legendRow("/mute", "stop recording the mic, /unmute to resume (⌃⌥M from any app)")
+                legendRow("/ask …", "ask a question about the meeting so far: opens Claude to paste it, or answers here with an API key")
                 legendRow("/details", "change the type, languages and participants (⇧⌘D)")
                 legendRow("/pause", "also /resume, /stop, /title, /participants")
             }
