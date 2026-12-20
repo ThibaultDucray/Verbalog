@@ -499,7 +499,6 @@
 "Ask in %@ Instead" = "Demander plutôt dans %@";
 "Website" = "Site";
 "Clear Questions" = "Effacer les questions";
-"Website and more" = "Site et plus";
 "Names are masked." = "Les noms sont masqués.";
 "Names are sent as they are." = "Les noms sont envoyés tels quels.";
 "Claude answers here from the transcript so far and your notes, private ones excepted, through your API key. %@ Answers aren't saved." = "Claude répond ici à partir de la transcription jusqu'ici et de vos notes, sauf les privées, avec votre clé API. %@ Les réponses ne sont pas enregistrées.";
@@ -515,4 +514,25 @@
 "Copied: paste it into your chat with ⌘V." = "Copié : collez-le dans votre conversation avec ⌘V.";
 "Questions During a Meeting" = "Questions pendant une réunion";
 "Open the website in your browser" = "Ouvrir le site dans votre navigateur";
-"A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn this off to paste it into a chat you already have open, in the Claude app for example. With an API key, Claude answers in Verbalog instead." = "Une question, posée sous la transcription en direct ou avec /ask, est copiée avec la réunion jusqu'ici. Désactivez cette option pour la coller dans une conversation déjà ouverte, dans l'app Claude par exemple. Avec une clé API, Claude répond plutôt dans Verbalog.";
+/* Local model and who answers questions */
+"Answer With" = "Réponse par";
+"Website (Copy)" = "Site web (copie)";
+"Local Model" = "Modèle local";
+"Claude API" = "API Claude";
+"Copy Instead" = "Copier plutôt";
+"Who answers, and more" = "Qui répond, et plus";
+"Ask the local model about this meeting…" = "Interrogez le modèle local sur cette réunion…";
+"A model on your Mac answers here from the transcript so far and your notes, private ones excepted. Nothing leaves your Mac. Answers aren't saved." = "Un modèle sur votre Mac répond ici à partir de la transcription jusqu'ici et de vos notes, sauf les privées. Rien ne quitte votre Mac. Les réponses ne sont pas enregistrées.";
+"Answer with" = "Réponse par";
+"A website (copy and paste)" = "Un site web (copier-coller)";
+"A local model" = "Un modèle local";
+"Claude API needs a key, below: until then, questions are copied." = "L'API Claude demande une clé, ci-dessous : en attendant, les questions sont copiées.";
+"A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn off the browser to paste it into a chat you already have open, in the Claude app for example." = "Une question, posée sous la transcription en direct ou avec /ask, est copiée avec la réunion jusqu'ici. Désactivez le navigateur pour la coller dans une conversation déjà ouverte, dans l'app Claude par exemple.";
+"Claude answers in Verbalog through your API key, with names masked if Pseudonymize is on in Privacy." = "Claude répond dans Verbalog grâce à votre clé API, avec les noms masqués si la pseudonymisation est activée dans Confidentialité.";
+"Server address" = "Adresse du serveur";
+"Check" = "Vérifier";
+"An OpenAI-compatible server on your Mac: Ollama, LM Studio or llama.cpp. Nothing leaves your Mac, so names aren't masked. With Ollama: brew install ollama, then ollama pull qwen3.5:4b." = "Un serveur compatible OpenAI sur votre Mac : Ollama, LM Studio ou llama.cpp. Rien ne quitte votre Mac, donc les noms ne sont pas masqués. Avec Ollama : brew install ollama, puis ollama pull qwen3.5:4b.";
+"The address should look like http://127.0.0.1:11434/v1." = "L'adresse doit ressembler à http://127.0.0.1:11434/v1.";
+"Connected. Nothing leaves your Mac, so names aren't masked." = "Connecté. Rien ne quitte votre Mac, donc les noms ne sont pas masqués.";
+"Connected, but %@ isn't installed there. Pick another model, or with Ollama: ollama pull %@." = "Connecté, mais %@ n'y est pas installé. Choisissez un autre modèle, ou avec Ollama : ollama pull %@.";
+"No server answers at this address. With Ollama: brew services start ollama." = "Aucun serveur ne répond à cette adresse. Avec Ollama : brew services start ollama.";

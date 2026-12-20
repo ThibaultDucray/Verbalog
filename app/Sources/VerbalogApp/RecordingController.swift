@@ -277,10 +277,10 @@ final class RecordingController: ObservableObject {
             showDetails()
         case "/ask" where !argument.isEmpty:
             if let model, let sessionID {
-                if model.hasSecret(.anthropicKey) {
-                    model.questions.ask(argument, sessionID: sessionID, model: model)
-                } else {
-                    model.questions.send(argument, sessionID: sessionID, to: AskSettings.opensBrowser ? AskSettings.destination : nil, model: model)
+                switch AskSettings.mode(hasKey: model.hasSecret(.anthropicKey)) {
+                case .website: model.questions.send(argument, sessionID: sessionID, to: AskSettings.opensBrowser ? AskSettings.destination : nil, model: model)
+                case .local: model.questions.ask(argument, sessionID: sessionID, local: true, model: model)
+                case .api: model.questions.ask(argument, sessionID: sessionID, local: false, model: model)
                 }
             }
         default:

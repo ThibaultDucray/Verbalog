@@ -4,8 +4,9 @@
 """Questions about a meeting while it's going on: `verbalog ask`.
 
 The context is the live transcript (or the final one, once processed) and the notes, private
-ones left out. With pseudonymization on, names leave the Mac as aliases and come back real in
-the streamed answer. Answers aren't saved: the app keeps them for the meeting's window only.
+ones left out. Answered by Claude through the API, or by a local model (`"engine": "local"`).
+With pseudonymization on, names sent to Claude leave the Mac as aliases and come back real in
+the streamed answer; a local model gets them as they are, since nothing leaves the Mac. Answers aren't saved: the app keeps them for the meeting's window only.
 """
 
 from __future__ import annotations
@@ -172,7 +173,10 @@ def ask(session: Session, request: dict[str, Any], emit: Emit = null_emit, use_p
         for h in request.get("history") or [] if h.get("question") and h.get("answer")
     ][-MAX_HISTORY:]
     cfg = config.load()
-    if use_pseudonyms is None:
+    local = request.get("engine") == "local"
+    if local:
+        use_pseudonyms = False
+    elif use_pseudonyms is None:
         use_pseudonyms = bool(cfg["privacy"]["pseudonymize"])
 
     context, people, by_language = build_context(session, cfg)
@@ -185,7 +189,12 @@ def ask(session: Session, request: dict[str, Any], emit: Emit = null_emit, use_p
 
     messages = build_messages(context, question, history)
     restore = Reidentifier(mapping, emit)
-    if reply is None:
+    if reply is None and local:
+        from .local_llm import stream_reply as local_reply
+
+        def reply(system, msgs, on_text):
+            return local_reply(system, msgs, cfg, on_text)
+    elif reply is None:
         from .claude_client import stream_reply
 
         def reply(system, msgs, on_text):
@@ -195,7 +204,7 @@ def ask(session: Session, request: dict[str, Any], emit: Emit = null_emit, use_p
     answer = restore.finish().strip()
     if truncated:
         emit("warning", message=t("The answer reached the maximum length and may be cut off."))
-    return {"session": session.id, "answer": answer, "pseudonymized": use_pseudonyms, "aliases": len(mapping)}
+    return {"session": session.id, "answer": answer, "pseudonymized": use_pseudonyms, "aliases": len(mapping), "engine": "local" if local else "claude"}
 
 
 def prepare(session: Session, request: dict[str, Any], use_pseudonyms: bool | None = None) -> dict[str, Any]:

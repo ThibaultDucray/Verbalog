@@ -125,10 +125,58 @@ private struct LLMSettings: View {
     @AppStorage("customLLMURL") private var customURL = ""
     @AppStorage(AskSettings.destinationKey) private var askDestination = "Claude"
     @AppStorage(AskSettings.opensBrowserKey) private var askOpensBrowser = true
+    @AppStorage(AskSettings.answerWithKey) private var askAnswerWith = ""
+    @State private var localModels: [String] = []
+    @State private var localStatus = ""
     @State private var apiKey = ""
     @State private var prompt = ""
 
     private var promptURL: URL { model.store.home.appendingPathComponent("prompts/synthese.md") }
+
+    private var localURL: String { model.configValue("local_llm", "url", default: "http://127.0.0.1:11434/v1") }
+    private var localModel: String { model.configValue("local_llm", "model", default: "qwen3.5:4b") }
+
+    @ViewBuilder private var localModelSettings: some View {
+        TextField("Server address", text: Binding(get: { localURL }, set: { model.setConfig("local_llm", "url", $0) }),
+                  prompt: Text("http://127.0.0.1:11434/v1"))
+        HStack {
+            if localModels.isEmpty {
+                TextField("Model", text: Binding(get: { localModel }, set: { model.setConfig("local_llm", "model", $0) }))
+            } else {
+                Picker("Model", selection: Binding(get: { localModel }, set: { model.setConfig("local_llm", "model", $0) })) {
+                    ForEach(Set(localModels + [localModel]).sorted(), id: \.self) { Text($0).tag($0) }
+                }
+            }
+            Button("Check") { Task { await checkLocalServer() } }
+        }
+        Text(localStatus.isEmpty ? L("An OpenAI-compatible server on your Mac: Ollama, LM Studio or llama.cpp. Nothing leaves your Mac, so names aren't masked. With Ollama: brew install ollama, then ollama pull qwen3.5:4b.") : localStatus)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .task(id: localURL) { await checkLocalServer() }
+    }
+
+    /// Lists the server's models, straight from it: the address may not be saved yet.
+    private func checkLocalServer() async {
+        let base = localURL.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: base + "/models"), url.scheme != nil else {
+            localModels = []
+            localStatus = L("The address should look like http://127.0.0.1:11434/v1.")
+            return
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        do {
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let entries = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+            localModels = entries.compactMap { $0["id"] as? String }.filter { !$0.contains("embed") }.sorted()
+            localStatus = localModels.contains(localModel)
+                ? L("Connected. Nothing leaves your Mac, so names aren't masked.")
+                : L("Connected, but \(localModel) isn't installed there. Pick another model, or with Ollama: ollama pull \(localModel).")
+        } catch {
+            localModels = []
+            localStatus = L("No server answers at this address. With Ollama: brew services start ollama.")
+        }
+    }
 
     var body: some View {
         Form {
@@ -140,14 +188,33 @@ private struct LLMSettings: View {
                     .foregroundStyle(.secondary)
             }
             Section("Questions During a Meeting") {
-                Toggle("Open the website in your browser", isOn: $askOpensBrowser)
-                Picker("Website", selection: $askDestination) {
-                    ForEach(LLMDestination.all(customName: customName, customURL: customURL)) { Text($0.name).tag($0.name) }
+                Picker("Answer with", selection: Binding(
+                    get: { AskSettings.mode(askAnswerWith, hasKey: model.hasSecret(.anthropicKey)).rawValue },
+                    set: { askAnswerWith = $0 }
+                )) {
+                    Text("A website (copy and paste)").tag(AskSettings.Mode.website.rawValue)
+                    Text("A local model").tag(AskSettings.Mode.local.rawValue)
+                    Text("Claude API").tag(AskSettings.Mode.api.rawValue)
                 }
-                .disabled(!askOpensBrowser)
-                Text("A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn this off to paste it into a chat you already have open, in the Claude app for example. With an API key, Claude answers in Verbalog instead.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                switch AskSettings.mode(askAnswerWith, hasKey: model.hasSecret(.anthropicKey)) {
+                case .website:
+                    Toggle("Open the website in your browser", isOn: $askOpensBrowser)
+                    Picker("Website", selection: $askDestination) {
+                        ForEach(LLMDestination.all(customName: customName, customURL: customURL)) { Text($0.name).tag($0.name) }
+                    }
+                    .disabled(!askOpensBrowser)
+                    Text(askAnswerWith == AskSettings.Mode.api.rawValue
+                         ? "Claude API needs a key, below: until then, questions are copied."
+                         : "A question, from the field under the live transcript or /ask, is copied with the meeting so far. Turn off the browser to paste it into a chat you already have open, in the Claude app for example.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .local:
+                    localModelSettings
+                case .api:
+                    Text("Claude answers in Verbalog through your API key, with names masked if Pseudonymize is on in Privacy.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section("Summary Prompt") {
                 TextEditor(text: $prompt)

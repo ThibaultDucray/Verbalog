@@ -65,6 +65,8 @@ DEFAULTS: dict[str, Any] = {
         "preview_before_send": True,
     },
     "claude": {"mode": "manual", "model": "claude-opus-5-5", "output_language": "fr"},
+    # An OpenAI-compatible server on this Mac, for questions during a meeting (Ollama by default).
+    "local_llm": {"url": "http://127.0.0.1:11434/v1", "model": "qwen3.5:4b"},
 }
 
 

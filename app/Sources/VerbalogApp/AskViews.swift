@@ -28,11 +28,32 @@ struct LLMDestination: Identifiable, Hashable {
     }
 }
 
-/// How a question leaves Verbalog without an API key: copied, then the website opened in the
-/// default browser, or only copied, for a chat already open (in the Claude app, say).
+/// Who answers questions during a meeting, and how a copied question leaves Verbalog: the
+/// website opened in the default browser, or only copied, for a chat already open (in the
+/// Claude app, say).
 enum AskSettings {
+    static let answerWithKey = "askAnswerWith"
     static let destinationKey = "askDestination"
     static let opensBrowserKey = "askOpensBrowser"
+
+    enum Mode: String, CaseIterable, Identifiable {
+        /// Copied with the meeting, to paste into an LLM's website or app.
+        case website
+        /// Answered here by a model on this Mac (Ollama, LM Studio…): nothing leaves the Mac.
+        case local
+        /// Answered here by Claude, through the user's API key.
+        case api
+        var id: String { rawValue }
+    }
+
+    /// The stored choice; before there was one, Claude with a key and the website without. The
+    /// API without a key falls back to the website.
+    static func mode(_ stored: String, hasKey: Bool) -> Mode {
+        let mode = Mode(rawValue: stored) ?? (hasKey ? .api : .website)
+        return mode == .api && !hasKey ? .website : mode
+    }
+
+    static func mode(hasKey: Bool) -> Mode { mode(UserDefaults.standard.string(forKey: answerWithKey) ?? "", hasKey: hasKey) }
 
     static var opensBrowser: Bool { UserDefaults.standard.object(forKey: opensBrowserKey) as? Bool ?? true }
 
@@ -43,8 +64,8 @@ enum AskSettings {
     }
 }
 
-/// A question asked about a meeting: sent to a website for the user to paste, or, with an API
-/// key, answered by Claude right here.
+/// A question asked about a meeting: sent to a website for the user to paste, or answered right
+/// here by a local model or by Claude through an API key.
 struct MeetingQuestion: Identifiable {
     enum State: Equatable {
         case running, done, stopped
@@ -106,8 +127,8 @@ final class QuestionBook: ObservableObject {
         }
     }
 
-    /// Answered here by Claude, through the user's own API key.
-    func ask(_ question: String, sessionID: String, model: AppModel) {
+    /// Answered here, by a local model or by Claude through the user's own API key.
+    func ask(_ question: String, sessionID: String, local: Bool, model: AppModel) {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isRunning(sessionID) else { return }
         // Earlier answers, for follow-up questions ("and who agreed?").
@@ -115,7 +136,7 @@ final class QuestionBook: ObservableObject {
         let item = MeetingQuestion(question: question)
         bySession[sessionID, default: []].append(item)
         let itemID = item.id
-        let request = Self.json(["question": question, "history": history])
+        let request = Self.json(["question": question, "history": history, "engine": local ? "local" : "claude"])
         let backend = model.backend
         tasks[sessionID] = Task {
             do {
@@ -163,6 +184,7 @@ struct AskPanel: View {
     @ObservedObject var book: QuestionBook
     let sessionID: String
     @State private var draft = ""
+    @AppStorage(AskSettings.answerWithKey) private var answerWith = ""
     @AppStorage(AskSettings.destinationKey) private var destinationName = "Claude"
     @AppStorage(AskSettings.opensBrowserKey) private var opensBrowser = true
     @AppStorage("customLLMName") private var customName = ""
@@ -172,6 +194,7 @@ struct AskPanel: View {
     private var running: Bool { book.isRunning(sessionID) }
     private var masked: Bool { model.configValue("privacy", "pseudonymize", default: true) }
     private var hasKey: Bool { model.hasSecret(.anthropicKey) }
+    private var mode: AskSettings.Mode { AskSettings.mode(answerWith, hasKey: hasKey) }
     private var destinations: [LLMDestination] { LLMDestination.all(customName: customName, customURL: customURL) }
     private var destination: LLMDestination { destinations.first { $0.name == destinationName } ?? LLMDestination.builtIn[0] }
     private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -185,7 +208,7 @@ struct AskPanel: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").foregroundStyle(.secondary).frame(width: 18)
-                TextField(hasKey || !opensBrowser ? "Ask about this meeting…" : "Ask \(destination.name) about this meeting…", text: $draft)
+                TextField(placeholder, text: $draft)
                     .textFieldStyle(.plain)
                     .onSubmit(submit)
                     .disabled(running)
@@ -197,10 +220,18 @@ struct AskPanel: View {
                         .help("Stop")
                 }
                 Menu {
-                    if hasKey {
-                        Button("Ask in \(destination.name) Instead") { submit(viaWebsite: true) }
+                    Picker("Answer With", selection: Binding(get: { mode.rawValue }, set: { answerWith = $0 })) {
+                        Text("Website (Copy)").tag(AskSettings.Mode.website.rawValue)
+                        Text("Local Model").tag(AskSettings.Mode.local.rawValue)
+                        if hasKey {
+                            Text("Claude API").tag(AskSettings.Mode.api.rawValue)
+                        }
+                    }
+                    if mode != .website {
+                        Button(opensBrowser ? "Ask in \(destination.name) Instead" : "Copy Instead") { submit(as: .website) }
                             .disabled(!hasDraft)
                     }
+                    Divider()
                     Toggle("Open in Browser", isOn: $opensBrowser)
                     Picker("Website", selection: $destinationName) {
                         ForEach(destinations) { Text($0.name).tag($0.name) }
@@ -215,7 +246,7 @@ struct AskPanel: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Website and more")
+                .help("Who answers, and more")
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
@@ -232,9 +263,20 @@ struct AskPanel: View {
         }
     }
 
+    private var placeholder: String {
+        switch mode {
+        case .local: return L("Ask the local model about this meeting…")
+        case .api: return L("Ask about this meeting…")
+        case .website: return opensBrowser ? L("Ask \(destination.name) about this meeting…") : L("Ask about this meeting…")
+        }
+    }
+
     private var footer: String {
         let names = masked ? L("Names are masked.") : L("Names are sent as they are.")
-        if hasKey {
+        if mode == .local {
+            return L("A model on your Mac answers here from the transcript so far and your notes, private ones excepted. Nothing leaves your Mac. Answers aren't saved.")
+        }
+        if mode == .api {
             return L("Claude answers here from the transcript so far and your notes, private ones excepted, through your API key. \(names) Answers aren't saved.")
         }
         if !opensBrowser {
@@ -264,16 +306,16 @@ struct AskPanel: View {
         if let last = items.last { proxy.scrollTo(last.id, anchor: .bottom) }
     }
 
-    private func submit() { submit(viaWebsite: !hasKey) }
+    private func submit() { submit(as: mode) }
 
-    private func submit(viaWebsite: Bool) {
+    private func submit(as mode: AskSettings.Mode) {
         let question = draft
         guard !question.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         draft = ""
-        if viaWebsite {
-            book.send(question, sessionID: sessionID, to: opensBrowser ? destination : nil, model: model)
-        } else {
-            book.ask(question, sessionID: sessionID, model: model)
+        switch mode {
+        case .website: book.send(question, sessionID: sessionID, to: opensBrowser ? destination : nil, model: model)
+        case .local: book.ask(question, sessionID: sessionID, local: true, model: model)
+        case .api: book.ask(question, sessionID: sessionID, local: false, model: model)
         }
     }
 }

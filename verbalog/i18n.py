@@ -73,6 +73,10 @@ FR = {
     # Claude API
     "No Anthropic API key: add one in Settings.": "Aucune clé API Anthropic : ajoutez-la dans les réglages.",
     "Anthropic API key rejected.": "Clé API Anthropic refusée.",
+    "Can't reach the local model server at {url}. Is it running?": "Impossible de joindre le serveur de modèle local à {url}. Est-il lancé ?",
+    "No local model chosen: pick one in Settings.": "Aucun modèle local choisi : choisissez-en un dans les réglages.",
+    "The local model server has no model named {model}.": "Le serveur de modèle local n'a pas de modèle nommé {model}.",
+    "Local model error ({status}): {message}": "Erreur du modèle local ({status}) : {message}",
     "Unknown or unauthorized model: {model}": "Modèle inconnu ou non autorisé : {model}",
     "API rate limit reached: try again shortly.": "Limite de débit de l'API atteinte : réessayez dans un instant.",
     "Anthropic API error ({status}): {message}": "Erreur de l'API Anthropic ({status}) : {message}",

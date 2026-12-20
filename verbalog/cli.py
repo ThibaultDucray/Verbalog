@@ -118,6 +118,12 @@ def cmd_ask(args) -> Any:
     return ask.ask(_load(args.session), request, emit, _pseudonym_choice(args))
 
 
+def cmd_local_models(args) -> Any:
+    from . import config, local_llm
+
+    return {"models": local_llm.list_models(config.load())}
+
+
 def cmd_live(args) -> Any:
     from . import config, live
 
@@ -204,6 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
     command("summarize", cmd_summarize, session_arg, *pseudo)
     command("save-summary", cmd_save_summary, session_arg, (["--no-reidentify"], {"action": "store_true"}))
     command("ask", cmd_ask, session_arg, *pseudo, (["--prepare"], {"action": "store_true", "help": "only return the text it would send"}))
+    command("local-models", cmd_local_models)
     command("live", cmd_live, session_arg)
     command(
         "enroll", cmd_enroll,

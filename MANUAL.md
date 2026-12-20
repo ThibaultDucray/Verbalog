@@ -273,7 +273,9 @@ To keep asking in a chat you already have open, in the Claude app for example, t
 - **What's copied:** the meeting title, the expected participants, the live transcript so far with your word fixes, and your notes, **never your private notes** (`~`). Nothing leaves the Mac until you paste it.
 - **Names are masked** if **Pseudonymize by default** is on in Settings › Privacy. The answer then says `PERSONNE_1` instead of a name: the table under your question says who is who. That table stays on your Mac.
 - **Answers are only as good as the live transcript**: it's rough and doesn't know who's speaking. Your `@Name` hints help.
-- **With an Anthropic API key** (Settings › LLM, billed by Anthropic separately from any Claude plan), Claude answers right in Verbalog instead, with real names restored and follow-up questions. **There's no preview** then: pressing Return sends. **Ask in Claude Instead** in the **…** menu still copies instead.
+- **With a local model**, the answer appears right in Verbalog and **nothing leaves your Mac**. Choose **A local model** under **Answer with** in Settings › LLM, or **Answer With › Local Model** in the **…** menu. It needs an OpenAI-compatible server on your Mac. With [Ollama](https://ollama.com): `brew install ollama`, `brew services start ollama`, then `ollama pull qwen3.5:4b`, the default model, which needs about 5 GB of memory while it answers. Names aren't masked, since nothing is sent, and follow-up questions know the earlier answers. A small model handles *who said what, which date was agreed* well, less so a summary of an hour. The first question of a long meeting can take a minute while the model reads it.
+- **With an Anthropic API key** (Settings › LLM, billed by Anthropic separately from any Claude plan), you can choose **Claude API** instead: Claude answers in Verbalog, with real names restored and follow-up questions. **There's no preview** then: pressing Return sends.
+- When a model answers in Verbalog, **Ask in Claude Instead** in the **…** menu still copies that question.
 - **Questions aren't saved.** They stay until you quit Verbalog or choose **Clear Questions**, and never become notes or appear in the export.
 
 The same field appears under the provisional transcript of a meeting waiting to be processed.
@@ -624,7 +626,7 @@ Open with ⌘,.
 | Setting | Effect |
 |---|---|
 | **Your LLM** | A name and address, added next to Claude, ChatGPT, Gemini and Mistral in the send window and for questions |
-| **Questions During a Meeting** | Whether a question opens the website in your browser after copying it, and which website. Off: it's only copied, for a chat you already have open |
+| **Questions During a Meeting** | **Answer with**: a website (copied, to paste), a local model, or the Claude API. For a website: whether it opens in your browser after copying, and which one; off, it's only copied, for a chat you already have open. For a local model: the server's address (Ollama: `http://127.0.0.1:11434/v1`, the default) and the model; **Check** lists the installed models |
 | **Summary Prompt** | The instructions sent with the transcript. **Save** applies, **Reset** restores |
 | **Output language** | French (default), English, German, Dutch, Spanish, Italian or Portuguese |
 | **API key**, **Model** | For direct summaries. The key is kept in your Keychain |
@@ -784,6 +786,7 @@ Edit `~/.verbalog/config.toml`. Values you leave out use their defaults.
 | `capture.mic_device` | `default` | Initial microphone in the form |
 | `capture.system_source` | `all` | Initial system audio source in the form |
 | `diarization.device` | `mps` | Where the speaker model runs |
+| `local_llm.url`, `local_llm.model` | `http://127.0.0.1:11434/v1`, `qwen3.5:4b` | The local model for questions, also set in Settings › LLM |
 
 Default naming patterns:
 
@@ -813,7 +816,8 @@ From a copy of the source code, run `.venv/bin/python -m verbalog <command>` in 
 | `retitle <id> <title>` | Rename a meeting |
 | `prepare <id>` | Print what would be sent to an LLM |
 | `summarize <id>` | Summarize through the Claude API |
-| `ask <id>` | Answer a question about the meeting so far through the Claude API, read as JSON on stdin: `{"question": "…"}`. `--prepare` only returns the text to paste into a website, and the aliases it uses |
+| `ask <id>` | Answer a question about the meeting so far, read as JSON on stdin: `{"question": "…"}`, through the Claude API, or the local model with `"engine": "local"`. `--prepare` only returns the text to paste into a website, and the aliases it uses |
+| `local-models` | List the models of the local server set in `[local_llm]` |
 | `save-summary <id>` | Save a summary read from standard input |
 | `live <id>` | Run the live preview on a meeting |
 | `enroll` | Manage voiceprints: `--list`, `--delete <name>`, or `--name`, `--wav` with `--self` or `--consent` |

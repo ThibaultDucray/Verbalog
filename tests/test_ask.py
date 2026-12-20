@@ -117,3 +117,12 @@ def test_reidentifier_never_cuts_an_alias():
         restore.feed(piece)
     assert restore.finish() == "Paul et Sophie."
     assert "".join(out) == "Paul et Sophie."
+
+
+def test_local_engine_sends_real_names_and_no_aliases(monkeypatch):
+    session = _meeting([{"track": "system", "start": 2.0, "end": 5, "text": "Sophie Martin propose le 15 mars.", "lang": "fr"}])
+    seen = []
+    result = ask.ask(session, {"question": "Qui propose ?", "engine": "local"}, reply=_fake_reply("Sophie Martin.", seen), use_pseudonyms=True)
+    assert result["pseudonymized"] is False and result["engine"] == "local" and result["aliases"] == 0
+    assert "Sophie Martin propose" in seen[0][-1]["content"]
+    assert result["answer"] == "Sophie Martin."
